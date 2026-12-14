@@ -14,7 +14,7 @@ const RAWG_CONFIG = {
     baseUrl: 'https://api.rawg.io/api', // Direct API access
     cache: new Map(),
     persistentCache: {}, // Loaded from localStorage
-    cacheExpiry: 1000 * 60 * 60 * 24, // 24 hours
+    cacheExpiry: 1000 * 60 * 60 * 72, // 72 hours
     persistentKey: 'gamewiki_rawg_cache'
 };
 
@@ -39,29 +39,56 @@ function loadPersistentCache() {
 }
 
 /**
- * Save current persistent cache to localStorage
+ * Save current persistent cache to localStorage safely
  */
 function savePersistentCache() {
-    localStorage.setItem(RAWG_CONFIG.persistentKey, JSON.stringify(RAWG_CONFIG.persistentCache));
+    try {
+        localStorage.setItem(RAWG_CONFIG.persistentKey, JSON.stringify(RAWG_CONFIG.persistentCache));
+    } catch (e) {
+        console.warn('⚠️ Persistent cache storage limit reached, pruning oldest entries...');
+        try {
+            const entries = Object.entries(RAWG_CONFIG.persistentCache)
+                .sort((a, b) => (a[1]?.timestamp || 0) - (b[1]?.timestamp || 0));
+            const half = Math.ceil(entries.length / 2);
+            RAWG_CONFIG.persistentCache = Object.fromEntries(entries.slice(half));
+            localStorage.setItem(RAWG_CONFIG.persistentKey, JSON.stringify(RAWG_CONFIG.persistentCache));
+        } catch (retryError) {
+            console.warn('⚠️ Clearing persistent RAWG cache after storage failure:', retryError);
+            RAWG_CONFIG.persistentCache = {};
+            try {
+                localStorage.removeItem(RAWG_CONFIG.persistentKey);
+            } catch (_) {}
+        }
+    }
 }
 
 /**
  * Get cached data if available and not expired
  */
 function getCachedData(key) {
+    const now = Date.now();
+
     // 1. Check in-memory session cache
     const cached = RAWG_CONFIG.cache.get(key);
     if (cached) {
-        const now = Date.now();
         if (now - cached.timestamp < RAWG_CONFIG.cacheExpiry) {
             return cached.data;
         }
         RAWG_CONFIG.cache.delete(key);
     }
 
-    // 2. Check persistent cache
-    if (RAWG_CONFIG.persistentCache[key]) {
-        return RAWG_CONFIG.persistentCache[key];
+    // 2. Check persistent cache (with TTL and legacy validation)
+    const persistentEntry = RAWG_CONFIG.persistentCache[key];
+    if (persistentEntry) {
+        if (
+            persistentEntry.timestamp &&
+            persistentEntry.data !== undefined &&
+            now - persistentEntry.timestamp < RAWG_CONFIG.cacheExpiry
+        ) {
+            return persistentEntry.data;
+        }
+        delete RAWG_CONFIG.persistentCache[key];
+        savePersistentCache();
     }
 
     return null;
@@ -71,15 +98,20 @@ function getCachedData(key) {
  * Cache data with timestamp
  */
 function setCachedData(key, data, persistent = false) {
+    const now = Date.now();
+
     // Save to session cache
     RAWG_CONFIG.cache.set(key, {
         data,
-        timestamp: Date.now()
+        timestamp: now
     });
 
     // Save to persistent cache if requested
     if (persistent) {
-        RAWG_CONFIG.persistentCache[key] = data;
+        RAWG_CONFIG.persistentCache[key] = {
+            data,
+            timestamp: now
+        };
         savePersistentCache();
     }
 }
@@ -114,10 +146,13 @@ async function rawgRequest(endpoint, params = {}, persistent = false) {
 
     let url;
 
-    // Use Netlify Proxy in production, or if no local API key is found
-    // This allows the app to work on Netlify using the environment variable
+    // Use serverless proxy in production, or if no local API key is found
+    // Supports Vercel (/api/rawg) and Netlify (/.netlify/functions/rawg)
     if (!isLocal || !apiKey) {
-        url = new URL('/.netlify/functions/rawg', window.location.origin);
+        const proxyPath = window.location.hostname.includes('vercel.app')
+            ? '/api/rawg'
+            : '/.netlify/functions/rawg';
+        url = new URL(proxyPath, window.location.origin);
         url.searchParams.append('endpoint', endpoint);
         // Add other params
         Object.keys(params).forEach(key => {
@@ -145,7 +180,7 @@ async function rawgRequest(endpoint, params = {}, persistent = false) {
     }
 
     try {
-        console.log(isLocal && apiKey ? '🌐 Fetching directly from RAWG:' : '🌐 Fetching via Netlify Proxy:', endpoint);
+        console.log(isLocal && apiKey ? '🌐 Fetching directly from RAWG:' : '🌐 Fetching via Serverless Proxy:', endpoint);
         const response = await fetch(url);
 
         if (!response.ok) {
@@ -154,7 +189,11 @@ async function rawgRequest(endpoint, params = {}, persistent = false) {
         }
 
         const data = await response.json();
-        setCachedData(cacheKey, data, persistent);
+        if (data && !data.error && !data.detail) {
+            setCachedData(cacheKey, data, persistent);
+        } else {
+            throw new Error(data?.error || data?.detail || 'Invalid RAWG API payload');
+        }
         return data;
 
     } catch (error) {
@@ -185,7 +224,9 @@ async function rawgRequestDirect(url, cacheKey, persistent) {
         const response = await fetch(url);
         if (!response.ok) return null;
         const data = await response.json();
-        setCachedData(cacheKey, data, persistent);
+        if (data && !data.error && !data.detail) {
+            setCachedData(cacheKey, data, persistent);
+        }
         return data;
     } catch (e) {
         return null;
@@ -197,21 +238,29 @@ async function rawgRequestDirect(url, cacheKey, persistent) {
 // ============================================================================
 
 /**
- * Get popular games (Discovery)
+ * Get popular games (Discovery), optionally filtered by RAWG genre slug and ordering
  * @param {number} page - Page number
  * @param {number} pageSize - Games per page
+ * @param {string|null} genreSlug - Optional RAWG genre slug (e.g., 'action', 'role-playing-games-rpg')
+ * @param {string} ordering - RAWG ordering ('-added', '-metacritic', '-released')
  * @returns {Promise<object>} RAWG response with games array
  */
-async function fetchDiscoverGames(page = 1, pageSize = 20) {
-    // Fetch popular games from the last 10 years
-    const year = new Date().getFullYear();
-    const data = await rawgRequest('/games', {
+async function fetchDiscoverGames(page = 1, pageSize = 20, genreSlug = null, ordering = '-added') {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const params = {
         page: page,
         page_size: pageSize,
-        ordering: '-added',
-        dates: `2010-01-01,${year}-12-31`
-    }, true); // Persistent cache for lists
+        ordering: ordering || '-added',
+        dates: `2010-01-01,${todayStr}`
+    };
+    if (ordering === '-metacritic') {
+        params.metacritic = '75,100';
+    }
+    if (genreSlug) {
+        params.genres = genreSlug;
+    }
 
+    const data = await rawgRequest('/games', params, true); // Persistent cache for lists
     return data;
 }
 
@@ -240,45 +289,145 @@ async function getGameDetails(gameId) {
 }
 
 /**
- * Find game by exact or close name match
+ * Fetch games catalog for a developer/company by name
+ * @param {string} companyName - Developer or studio name
+ * @param {number} page - Page number
+ * @param {number} pageSize - Results per page
+ * @returns {Promise<{developer: object|null, results: Array, hasMore: boolean}>}
+ */
+async function getGamesByDeveloper(companyName, page = 1, pageSize = 18) {
+    if (!companyName) return { developer: null, results: [], hasMore: false };
+
+    const devRes = await rawgRequest('/developers', { search: companyName, page_size: 5 }, true);
+    const devCandidates = devRes?.results || [];
+
+    const lowerTarget = companyName.toLowerCase().trim();
+    const pickBest = (list) =>
+        list.find(d => d.name.toLowerCase().trim() === lowerTarget) ||
+        [...list].sort((a, b) => (b.games_count || 0) - (a.games_count || 0))[0] ||
+        null;
+
+    let dev = pickBest(devCandidates);
+    let filterKey = 'developers';
+
+    if (!dev) {
+        const pubRes = await rawgRequest('/publishers', { search: companyName, page_size: 5 }, true);
+        dev = pickBest(pubRes?.results || []);
+        filterKey = 'publishers';
+    }
+
+    if (!dev) {
+        return { developer: null, results: [], hasMore: false };
+    }
+
+    const gamesRes = await rawgRequest('/games', {
+        [filterKey]: dev.id,
+        ordering: '-added',
+        page,
+        page_size: pageSize
+    }, true);
+
+    return {
+        developer: dev,
+        results: gamesRes?.results || [],
+        hasMore: Boolean(gamesRes?.next)
+    };
+}
+
+/**
+ * Normalize a game title for reliable comparison
+ * @param {string} title
+ * @returns {string}
+ */
+function normalizeGameTitle(title) {
+    return String(title || '')
+        .toLowerCase()
+        .replace(/\s*\([^)]*\)\s*/g, ' ') // strip (2018), (Remake), etc.
+        .replace(/\.+$/, '')
+        .replace(/[:\-–—'"`´’.,!?]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/**
+ * Score a RAWG candidate against target title and release year
+ */
+function scoreRAWGCandidate(candidate, targetNorm, targetYear) {
+    if (!candidate || !candidate.name) return -999;
+    const candNorm = normalizeGameTitle(candidate.name);
+    let score = 0;
+
+    // 1. Title similarity
+    if (candNorm === targetNorm) {
+        score += 100;
+    } else if (candNorm.startsWith(targetNorm) || targetNorm.startsWith(candNorm)) {
+        score += 65;
+    } else if (candNorm.includes(targetNorm) || targetNorm.includes(candNorm)) {
+        score += 35;
+    }
+
+    // 2. Release year proximity
+    if (targetYear && candidate.released) {
+        const candYear = parseInt(String(candidate.released).split('-')[0], 10);
+        if (!Number.isNaN(candYear)) {
+            const diff = Math.abs(candYear - targetYear);
+            if (diff === 0) score += 60;
+            else if (diff === 1) score += 35;
+            else if (diff === 2) score += 10;
+            else if (diff >= 5) score -= 35;
+        }
+    }
+
+    // 3. Popularity & quality signal (prevents obscure 0-rating fan games from winning)
+    const added = candidate.added || 0;
+    score += Math.min(55, Math.log10(added + 1) * 16);
+    if (candidate.metacritic) score += 15;
+    if ((candidate.ratings_count || 0) >= 50) score += 10;
+
+    return score;
+}
+
+/**
+ * Find game by smart scoring (title + release year + popularity)
  * @param {string} gameName - Name of the game
+ * @param {string|null} releaseDate - Optional YYYY-MM-DD release date
  * @returns {Promise<object|null>} Best matching game or null
  */
 async function findGameByName(gameName, releaseDate = null) {
-    const results = await searchGames(gameName, 10); // More results for better matching
+    const cleanQuery = String(gameName || '')
+        .replace(/\s*\([^)]*\)\s*/g, ' ')
+        .replace(/\.+$/, '')
+        .trim() || gameName;
+
+    let data = await rawgRequest('/games', {
+        search: cleanQuery,
+        search_precise: true,
+        page_size: 15
+    });
+    let results = data?.results || [];
+
+    if (results.length === 0) {
+        results = await searchGames(cleanQuery, 15);
+    }
 
     if (!results || results.length === 0) {
         console.log(`❌ No results found for: ${gameName}`);
         return null;
     }
 
-    const targetYear = releaseDate ? releaseDate.split('-')[0] : null;
+    const targetNorm = normalizeGameTitle(gameName);
+    const targetYear = releaseDate ? parseInt(String(releaseDate).split('-')[0], 10) : null;
 
-    // 1. Try to find exact name match with exact year
-    if (targetYear) {
-        const exactMatchYear = results.find(game =>
-            game.name.toLowerCase() === gameName.toLowerCase() &&
-            game.released && game.released.startsWith(targetYear)
-        );
-        if (exactMatchYear) {
-            console.log(`✅ Exact match with year found: ${exactMatchYear.name} (${targetYear})`);
-            return exactMatchYear;
-        }
-    }
+    const ranked = [...results]
+        .map(candidate => ({
+            candidate,
+            score: scoreRAWGCandidate(candidate, targetNorm, Number.isNaN(targetYear) ? null : targetYear)
+        }))
+        .sort((a, b) => b.score - a.score);
 
-    // 2. Try to find exact name match
-    const exactMatch = results.find(game =>
-        game.name.toLowerCase() === gameName.toLowerCase()
-    );
-
-    if (exactMatch) {
-        console.log(`✅ Exact name match found: ${exactMatch.name}`);
-        return exactMatch;
-    }
-
-    // 3. Return best fuzzy match (results are already sorted by relevance)
-    console.log(`✅ Best relevance match found: ${results[0].name} (searched: ${gameName})`);
-    return results[0];
+    const best = ranked[0].candidate;
+    console.log(`✅ Matched "${gameName}" -> "${best.name}" (${best.released || 'N/A'}, score: ${ranked[0].score.toFixed(1)})`);
+    return best;
 }
 
 // ============================================================================
@@ -368,19 +517,20 @@ async function enrichGameData(game) {
             slug = rawgGame.slug;
         }
 
-        // Get full details using the guaranteed ID
-        const details = await getGameDetails(rawgId);
+        // Fetch full details and screenshots in parallel (same API calls, half the wait)
+        const [details, screenshots] = await Promise.all([
+            getGameDetails(rawgId),
+            getGameScreenshots(rawgId, 6)
+        ]);
         if (!details) return game;
 
-        // Get screenshots
-        const screenshots = await getGameScreenshots(rawgId, 6);
-
-        // Create enriched game object
+        // Create enriched game object (always persist numeric details.id for downstream endpoints)
+        const resolvedId = details.id || rawgId;
         const enriched = {
             ...game,
             rawg: {
-                id: rawgId,
-                slug: slug || details?.slug,
+                id: resolvedId,
+                slug: details?.slug || slug,
                 rating: details?.rating,
                 ratingsCount: details?.ratings_count,
                 metacritic: details?.metacritic,
@@ -467,15 +617,90 @@ function getCoverImage(rawgGame, size = 'large') {
     return sizeMap[size] || sizeMap.large;
 }
 
+// ============================================================================
+// WIKIPEDIA SUMMARY INTEGRATION (MULTILINGUAL FALLBACK)
+// ============================================================================
+
+const WIKI_SUMMARY_CACHE = new Map();
+
 /**
- * Clear all cached data
+ * Fetch a real localized game summary from Wikipedia (ES or EN)
+ * @param {string} gameTitle - Title of the game
+ * @param {string} lang - 'es' or 'en'
+ * @returns {Promise<{extract: string, url: string|null, title: string}|null>}
  */
-function clearRAWGCache() {
-    RAWG_CONFIG.cache.clear();
-    RAWG_CONFIG.persistentCache = {};
-    localStorage.removeItem(RAWG_CONFIG.persistentKey);
-    console.log('🗑️ RAWG cache cleared');
+async function fetchWikipediaSummary(gameTitle, lang = 'es') {
+    if (!gameTitle) return null;
+    const targetLang = lang === 'en' ? 'en' : 'es';
+    const cacheKey = `${targetLang}:${gameTitle.toLowerCase()}`;
+    if (WIKI_SUMMARY_CACHE.has(cacheKey)) {
+        return WIKI_SUMMARY_CACHE.get(cacheKey);
+    }
+
+    try {
+        const searchTerm = `${gameTitle} ${targetLang === 'es' ? 'videojuego' : 'video game'}`;
+        const searchUrl = `https://${targetLang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchTerm)}&srlimit=3&format=json&origin=*`;
+        const searchRes = await fetch(searchUrl);
+        if (!searchRes.ok) {
+            WIKI_SUMMARY_CACHE.set(cacheKey, null);
+            return null;
+        }
+        const searchData = await searchRes.json();
+        const results = searchData?.query?.search || [];
+        if (results.length === 0) {
+            WIKI_SUMMARY_CACHE.set(cacheKey, null);
+            return null;
+        }
+
+        const normalizedTarget = gameTitle.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const bestMatch = results.find(r => {
+            const normalizedResult = r.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+            return normalizedResult.includes(normalizedTarget) || normalizedTarget.includes(normalizedResult);
+        }) || results[0];
+
+        const summaryUrl = `https://${targetLang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(bestMatch.title)}`;
+        const summaryRes = await fetch(summaryUrl);
+        if (!summaryRes.ok) {
+            WIKI_SUMMARY_CACHE.set(cacheKey, null);
+            return null;
+        }
+        const summary = await summaryRes.json();
+
+        if (!summary || summary.type === 'disambiguation' || !summary.extract || summary.extract.length <= 40) {
+            WIKI_SUMMARY_CACHE.set(cacheKey, null);
+            return null;
+        }
+
+        const result = {
+            extract: summary.extract,
+            url: summary.content_urls?.desktop?.page || null,
+            title: summary.title
+        };
+        WIKI_SUMMARY_CACHE.set(cacheKey, result);
+        return result;
+    } catch (error) {
+        console.warn('Wikipedia summary fetch failed:', error);
+        WIKI_SUMMARY_CACHE.set(cacheKey, null);
+        return null;
+    }
 }
+
+window.fetchWikipediaSummary = fetchWikipediaSummary;
+
+/**
+ * Filter out obscure/underground games from the main Home feed
+ * (Underground titles remain searchable via Search)
+ */
+function isMainstreamCatalogGame(rawgGame) {
+    if (!rawgGame) return false;
+    return (
+        (rawgGame.added || 0) >= 80 ||
+        (rawgGame.ratings_count || 0) >= 20 ||
+        (rawgGame.metacritic || 0) >= 70
+    );
+}
+
+window.isMainstreamCatalogGame = isMainstreamCatalogGame;
 
 /**
  * Get cache statistics

@@ -158,7 +158,11 @@ function showAchievementUnlock(ach) {
     const desc = ach.desc[lang];
 
     if (typeof showToast === 'function') {
-        showToast(`${ach.icon} ¡Logro Desbloqueado: ${title}!`, desc);
+        showToast(
+            `${ach.icon} ${lang === 'es' ? '¡Logro Desbloqueado:' : 'Achievement Unlocked:'} ${title}!`,
+            'success',
+            desc
+        );
     } else {
         console.log(`🏆 ACHIEVEMENT UNLOCKED: ${title} - ${desc}`);
     }

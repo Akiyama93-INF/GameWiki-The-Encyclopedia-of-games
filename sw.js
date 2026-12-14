@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gamewiki-v1';
+const CACHE_NAME = 'gamewiki-v3';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
@@ -7,6 +7,7 @@ const ASSETS_TO_CACHE = [
     './src/data.js',
     './src/rawg-api.js',
     './src/search-functions.js',
+    './src/achievements.js',
     './public/logo.png',
     './public/hero-bg.png',
     'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@800&display=swap'
@@ -46,8 +47,15 @@ self.addEventListener('fetch', event => {
     // Solo cachear peticiones GET
     if (event.request.method !== 'GET') return;
 
-    // No cachear peticiones a la API directamente
-    if (event.request.url.includes('api.rawg.io') || event.request.url.includes('cheapshark.com')) {
+    // No cachear peticiones a la API directamente ni proxies serverless
+    if (
+        event.request.url.includes('api.rawg.io') ||
+        event.request.url.includes('cheapshark.com') ||
+        event.request.url.includes('/.netlify/functions/') ||
+        event.request.url.includes('/api/') ||
+        event.request.url.includes('wikipedia.org') ||
+        event.request.url.includes('open.er-api.com')
+    ) {
         return;
     }
 

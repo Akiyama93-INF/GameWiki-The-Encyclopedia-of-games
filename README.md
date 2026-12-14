@@ -1,35 +1,35 @@
-# 🎮 GameWiki: La Enciclopedia Definitiva del Gaming
+# 🎮 GameWiki: La Enciclopedia del Gaming
 
-¡Bienvenido a **GameWiki**, una plataforma moderna, rápida y visual diseñada para entusiastas de los videojuegos! 🚀
+¡Bienvenido a **GameWiki**, una enciclopedia interactiva de videojuegos rápida, bilingüe y visual diseñada para entusiastas del gaming! 🚀
 
-Esta aplicación combina una base de datos meticulosa con una interfaz de vanguardia para ofrecerte toda la información que necesitas sobre tus títulos favoritos.
+Combina fichas curadas con un catálogo vivo conectado a **RAWG**, **Wikipedia** y **Steam/CheapShark**, todo sin exponer claves ni requerir cuentas.
 
 ---
 
 ## ✨ Características Principales
 
-*   **🔍 Exploración Inteligente**: Filtra por géneros, años o desarrolladores con nuestro sistema de búsqueda avanzada.
-*   **📖 Wiki Enriquecida**: Páginas detalladas con historia, requisitos del sistema, galerías de imágenes y **tráilers dinámicos**.
-*   **💎 Estética Premium**: Diseño con efectos de *glassmorphism*, animaciones fluidas y modo oscuro nativo para una experiencia visual de lujo.
-*   **❤️ Sistema de Favoritos**: Guarda los juegos que estás jugando, los completados o los que tienes en tu lista de deseos. ¡No pierdas nunca el progreso de tu colección!
-*   **📱 Totalmente Responsivo**: Navega cómodamente desde tu PC, Tablet o Smartphone con un menú lateral optimizado para móviles.
-*   **🌐 Multi-idioma**: Disponible en Español e Inglés con cambio instantáneo.
+* **🔍 Búsqueda Avanzada en Vivo**: Filtra por género, año o desarrollador con resultados locales e instantáneos desde RAWG, historial y navegación completa por teclado (`/`, flechas, `Enter`, `Esc`).
+* **📖 Wikis Enriquecidas estilo Wikipedia**: Paneles laterales fijos al hacer scroll, controles de lectura (*Texto* y *Ancho*), galería de capturas (*lightbox*), tráilers, logros, requisitos de PC, DLCs, juegos relacionados y resúmenes reales en español/inglés desde Wikipedia.
+* **🎲 Descubrimiento Diario**: *Juego del Día*, *Frase del Día*, selector de orden (*Populares*, *Mejor puntuados*, *Más recientes*), botón *Aleatorio* y catálogo completo por estudio.
+* **💰 Ofertas en Moneda Local (LatAm)**: Comparativa de precios en Steam (proxy regional propio) y tiendas como GOG, Epic o Humble convertidas automáticamente a `USD`, `MXN`, `COP`, `CLP`, `PEN`, `UYU`, `CRC` o `BRL`.
+* **📓 Perfil, Colecciones y Diario Gamer**: Organiza juegos en *Favoritos*, *Quiero Jugar*, *Jugando* y *Completados*; guarda tu calificación personal (1–5 ★) y notas privadas; desbloquea logros y exporta/importa tu colección en JSON.
+* **🌓 Tema Claro/Oscuro & PWA**: Detección automática del tema del sistema, soporte offline mediante Service Worker e instalable como app.
 
 ---
 
-## 🛠️ Tecnologías Utilizadas
+## 🛠️ Arquitectura y Tecnologías
 
-*   **Frontend**: HTML5 Semántico, CSS3 (Vanilla con variables modernas) y JavaScript ES6+.
-*   **API Integration**: Conectado con la API de **RAWG** para obtener datos, imágenes y vídeos en tiempo real.
-*   **Aesthetics**: Google Fonts (Inter & Montserrat) y micro-animaciones personalizadas.
-*   **Hosting**: Desplegado con amor en **Netlify**.
+* **Frontend**: HTML5 Semántico, CSS3 con variables modernas y JavaScript ES6+ modularizado sin frameworks.
+* **APIs y Proxies Serverless**: Proxies propios para **RAWG** y **Steam Store** (`netlify/functions/` y `api/` para Vercel) + **Wikipedia REST API**, **CheapShark** y tasas de cambio diarias.
+* **Despliegue**: Listo para **Netlify** y **Vercel** (configura `RAWG_API_KEY` en variables de entorno).
 
 ---
 
-## 🚀 Cómo empezar
+## 🚀 Desarrollo local
 
-1.  Visita la web en: https://gamewiki-enciclopedia.netlify.app/
-2.  ¡Empieza a explorar o busca ese juego que marcó tu infancia! 🕹️
+1. Crea un archivo `.env` en la raíz con `RAWG_API_KEY=tu_clave_de_rawg`.
+2. Inicia el entorno local con `npx netlify dev`.
+3. Visita la web en producción: https://gamewiki-enciclopedia.netlify.app/
 
 ---
 Hecho con ❤️ por [Akiyama93-INF](https://github.com/Akiyama93-INF)

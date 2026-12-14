@@ -5,6 +5,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GameWiki - La Enciclopedia del Gaming</title>
+    <meta name="description" content="GameWiki: enciclopedia interactiva de videojuegos en español e inglés con fichas técnicas, requisitos de PC, tráilers, logros, precios en Latinoamérica y tu colección personal.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="GameWiki - La Enciclopedia del Gaming">
+    <meta property="og:description" content="Explora más de 500,000 videojuegos con fichas técnicas, requisitos de PC, reseñas personales y comparativa de ofertas en tu moneda.">
+    <meta property="og:image" content="public/hero-bg.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="GameWiki - La Enciclopedia del Gaming">
+    <meta name="twitter:description" content="Enciclopedia interactiva de videojuegos en español e inglés con fichas técnicas, logros, tráilers y ofertas.">
     <!-- PWA -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#3b82f6">
@@ -17,7 +25,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Montserrat:wght@700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="src/styles.css">
+    <link rel="stylesheet" href="src/styles.css?v=2.3">
 </head>
 
 <body>
@@ -48,6 +56,7 @@
                             stroke-width="2">
                             <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
                         </svg>
+                        <span id="active-filters-badge" class="filters-badge hidden">0</span>
                     </button>
                 </div>
                 <div id="search-filters-panel" class="search-filters-panel hidden">
@@ -86,7 +95,23 @@
                     <span id="lang-text">EN</span>
                 </button>
                 <button id="achievements-btn" class="kbd-btn" title="Achievements">
-                    <span style="font-size: 1.2rem;">🏆</span>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                        <path d="M4 22h16" />
+                        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                    </svg>
+                </button>
+                <button id="profile-btn" class="profile-header-btn" title="My Profile">
+                    <div id="header-avatar" class="header-avatar">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                    </div>
                 </button>
                 <button id="kbd-shortcuts-btn" class="kbd-btn" title="Keyboard Shortcuts">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
@@ -113,7 +138,7 @@
                     detalle.</p>
                 <div class="hero-stats">
                     <div class="stat-item">
-                        <span class="stat-value">100+</span>
+                        <span class="stat-value">500K+</span>
                         <span class="stat-label" id="stat-games">Juegos</span>
                     </div>
                     <div class="stat-item">
@@ -131,6 +156,10 @@
             <aside class="wiki-appearance-sidebar" id="wiki-appearance-sidebar"></aside>
         </div>
 
+        <section id="daily-spotlight" class="daily-spotlight container hidden">
+            <!-- Daily featured game and quote injected via JS -->
+        </section>
+
         <div id="genre-filter" class="genre-filter-container container">
             <!-- Genre buttons will be injected here -->
         </div>
@@ -138,6 +167,10 @@
         <section id="game-grid" class="game-grid">
             <!-- Grid of games for the home page -->
         </section>
+
+        <div id="profile-container" class="profile-container hidden">
+            <!-- Profile dynamic content -->
+        </div>
         <div id="load-more-trigger" class="load-more-trigger">
             <div class="loader-dots">
                 <span></span><span></span><span></span>
@@ -146,10 +179,10 @@
     </main>
 
     <footer class="main-footer">
-        <p>&copy; 2025 GameWiki. Hecho por Akiyama para fans.</p>
+        <p>&copy; 2026 GameWiki. Hecho por Akiyama para fans.</p>
         <div style="display: flex; gap: 1rem; align-items: center; justify-content: center; margin-top: 0.5rem;">
             <p style="margin: 0;">Game data provided by <a href="https://rawg.io/" target="_blank">RAWG</a></p>
-            <button onclick="setupRAWG()" class="lang-btn"
+            <button id="footer-api-btn" onclick="setupRAWG()" class="lang-btn hidden"
                 style="padding: 0.2rem 0.6rem; font-size: 0.75rem; opacity: 0.8;" title="Configurar API Key">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" />
@@ -160,6 +193,12 @@
             </button>
         </div>
     </footer>
+
+    <button id="back-to-top-btn" class="back-to-top-btn" aria-label="Back to top" title="Volver arriba">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M18 15l-6-6-6 6" />
+        </svg>
+    </button>
 
     <div id="toast-container" class="toast-container"></div>
 
@@ -192,27 +231,27 @@
             <div class="kbd-modal-grid">
                 <div class="kbd-item">
                     <kbd>/</kbd>
-                    <span class="kbd-desc" data-key="kbd-search">Buscar juegos</span>
+                    <span class="kbd-desc" data-key="kbdSearch">Buscar juegos</span>
                 </div>
                 <div class="kbd-item">
                     <kbd>Alt</kbd> + <kbd>H</kbd>
-                    <span class="kbd-desc" data-key="kbd-home">Ir al Inicio</span>
+                    <span class="kbd-desc" data-key="kbdHome">Ir al Inicio</span>
                 </div>
                 <div class="kbd-item">
                     <kbd>Alt</kbd> + <kbd>F</kbd>
-                    <span class="kbd-desc" data-key="kbd-favs">Mis Favoritos</span>
+                    <span class="kbd-desc" data-key="kbdFavs">Mis Favoritos</span>
                 </div>
                 <div class="kbd-item">
                     <kbd>Esc</kbd>
-                    <span class="kbd-desc" data-key="kbd-esc">Cerrar ventanas / búsqueda</span>
+                    <span class="kbd-desc" data-key="kbdEsc">Cerrar ventanas / búsqueda</span>
                 </div>
                 <div class="kbd-item">
                     <kbd>↑</kbd> <kbd>↓</kbd>
-                    <span class="kbd-desc" data-key="kbd-nav">Navegar resultados</span>
+                    <span class="kbd-desc" data-key="kbdNav">Navegar resultados</span>
                 </div>
                 <div class="kbd-item">
                     <kbd>Enter</kbd>
-                    <span class="kbd-desc" data-key="kbd-enter">Seleccionar resultado</span>
+                    <span class="kbd-desc" data-key="kbdEnter">Seleccionar resultado</span>
                 </div>
             </div>
         </div>
@@ -235,11 +274,11 @@
         <img class="lightbox-img" src="" alt="Full size screenshot">
     </div>
 
-    <script src="src/data.js?v=2.1"></script>
-    <script src="src/rawg-api.js?v=2.1"></script>
-    <script src="src/search-functions.js?v=2.1"></script>
-    <script src="src/achievements.js?v=2.1"></script>
-    <script src="src/main.js?v=2.1"></script>
+    <script src="src/data.js?v=2.3"></script>
+    <script src="src/rawg-api.js?v=2.3"></script>
+    <script src="src/search-functions.js?v=2.3"></script>
+    <script src="src/achievements.js?v=2.3"></script>
+    <script src="src/main.js?v=2.3"></script>
 </body>
 
 </html>

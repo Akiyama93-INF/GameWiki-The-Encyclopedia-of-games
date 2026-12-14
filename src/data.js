@@ -1,65 +1,60 @@
 const STEAM_APP_IDS = {
     // Classics & Valve
     "half-life": 70, "half-life-2": 220, "portal": 400, "portal-2": 620,
-    "left-4-dead-2": 550, "team-fortress-2": 440, "dota2": 570, "csgo": 730,
+    "left-4-dead-2": 550,
 
     // Horror & Capcom
-    "resident-evil": 304240, "resident-evil-2": 883710, "resident-evil-3": 952060,
-    "resident-evil-4": 2050650, "resident-evil-7": 418370, "resident-evil-village": 1196590,
-    "the-walking-dead": 207610, "the-walking-dead-definitive": 1449690,
+    "resident-evil": 304240, "resident-evil-4": 254700,
+    "resident-evil-7": 418370, "resident-evil-village": 1196590,
+    "the-walking-dead": 207610,
     "devil-may-cry-5": 601150, "monster-hunter-world": 582010, "street-fighter-6": 1364780,
 
     // RPG & Open World
     "elden-ring": 1245620, "baldurs-gate-3": 1086940, "the-witcher-3": 292030,
     "cyberpunk-2077": 1091500, "skyrim": 489830, "skyrim-ae": 489830,
     "fallout-4": 377160, "fallout-nv": 22380, "starfield": 1716740, "dragon-age-inquisition": 1222690,
-    "mass-effect": 1324350, "mass-effect-2": 24960, "mass-effect-3": 1238020,
+    "mass-effect-2": 24960, "mass-effect-3": 1238020,
     "dark-souls-3": 374320, "sekiro": 814380, "bioshock": 7670, "bioshock-infinite": 8870,
 
     // Rockstar & Action
-    "gta-v": 271590, "red-dead-redemption-2": 1174180, "max-payne-3": 204100,
+    "gta-v": 271590, "red-dead-redemption-2": 1174180,
 
     // Playstation Studios
-    "horizon-zero-dawn": 1151640, "god-of-war": 1593500, "god-of-war-ragnarok": 2322010,
+    "god-of-war": 1593500, "god-of-war-ragnarok": 2322010,
     "spider-man-ps4": 1817070, "death-stranding": 1190460, "ghost-of-tsushima": 2215430,
-    "the-last-of-us": 1888160, "the-last-of-us-1": 1888160, "uncharted-4": 1659420, "uncharted-legacy": 1659420,
+    "the-last-of-us": 1888160, "uncharted-4": 1659420,
 
     // Indie & Others
     "hollow-knight": 367520, "celeste": 504230, "hades": 1145360, "stray": 1332010,
     "undertale": 391540, "deltarune": 1671210, "rust": 252490, "terraria": 105600, "stardew-valley": 413150,
-    "among-us": 945360, "phasmophobia": 739630, "valheim": 892970,
 
     // EA & Ubisoft
     "battlefield-2042": 1517290, "the-sims-4": 1222670, "watch-dogs-2": 447040,
-    "far-cry-6": 2369390, "assassins-creed-odyssey": 812140, "assassins-creed-valhalla": 2208920,
-    "star-wars-jedi": 1172380, "star-wars-jedi-survivor": 1774580, "it-takes-two": 1426210, "dead-space-remake": 1693980,
+    "far-cry-6": 2369390, "assassins-creed-valhalla": 2208920,
+    "star-wars-jedi-survivor": 1774580, "it-takes-two": 1426210, "dead-space-remake": 1693980,
 
     // Fighting & Anime
     "tekken-8": 1778820, "mortal-kombat-11": 976310, "persona-5": 1687950,
-    "yakuza-0": 638970, "nioh-2": 1325200, "nier-automata": 524220,
+    "yakuza-0": 638970, "nier-automata": 524220,
     "silent-hill-2": 2124490, "metal-gear-solid-3": 2131650, "final-fantasy-vii": 39140,
     "catherine-classic": 893180, "persona-3-reload": 2161700, "persona-4-golden": 1113000, "persona-5-strikers": 1382330,
 
     // Bethesda & Arkane
-    "doom-eternal": 782330, "wolfenstein-2": 612880, "control": 870780,
-    "dishonored-2": 403640, "prey": 480490, "deathloop": 1252330,
+    "doom-eternal": 782330, "control": 870780, "dishonored-2": 403640,
 
     // Classics & Xbox
-    "halo-ce": 1064220, "halo-infinite": 1240440, "sea-of-thieves": 1172620,
+    "halo-ce": 1064220,
 
     // Multiplayer Free to Play (Served via Steam)
-    "apex": 1172470, "overwatch-2": 2357570, "destiny-2": 1085660, "warframe": 230410,
-    "apex-legends": 1172470, "counter-strike": 730, "dota-2": 570,
+    "overwatch-2": 2357570, "apex-legends": 1172470, "counter-strike": 730, "dota-2": 570,
 
     // Others
-    "diablo-iv": 2344520, "overwatch-2": 2357570, "destiny-2": 1085660, "warframe": 230410,
-    "it-takes-two": 1426210, "dead-space-remake": 1693980, "cuphead": 268910, "outer-wilds": 753640,
+    "diablo-iv": 2344520, "cuphead": 268910, "outer-wilds": 753640,
     "a-way-out": 1222700, "brothers-a-tale-of-two-sons": 225080,
     "palworld": 1623730, "balatro": 2379780, "sonic-frontiers": 1237320, "metal-gear-rising": 235460,
     "nier-replicant": 1113560,
     "spider-man-miles-morales": 1817190, "horizon-forbidden-west": 2420110, "ratchet-clank-rift": 1895880,
-    "returnal": 1649240, "sackboy-adventure": 1599660, "bioshock-2": 409710, "resident-evil-7": 418370,
-    "mass-effect-3": 1238020
+    "returnal": 1649240, "bioshock-2": 409710
 };
 
 const MANUAL_DESCRIPTIONS = {
@@ -277,6 +272,7 @@ const GAMES_DATA = [
     },
     {
         id: "the-walking-dead",
+        rawgId: "the-walking-dead",
         title: "The Walking Dead",
         developer: "Telltale Games",
         publisher: "Telltale Games",
@@ -289,6 +285,10 @@ const GAMES_DATA = [
         detailedHistory: {
             en: "The Walking Dead revitalized the adventure genre with its focus on emotional consequences and binary choices. It won numerous 'Game of the Year' awards and established the 'Telltale formula' that would influence narrative games for a decade.",
             es: "The Walking Dead revitalizó el género de las aventuras con su enfoque en las consecuencias emocionales y las decisiones binarias. Ganó numerosos premios al 'Juego del Año' y estableció la 'fórmula Telltale' que influiría en los juegos narrativos durante una década."
+        },
+        development: {
+            en: "Developed by Telltale Games as an episodic five-part adaptation of Robert Kirkman's comic book universe. Directed by Sean Vanaman and Jake Rodkin, the studio shifted from traditional puzzles to timed dialogue choices and moral dilemmas.",
+            es: "Desarrollado por Telltale Games como una adaptación episódica de cinco partes del universo de cómics de Robert Kirkman. Dirigido por Sean Vanaman y Jake Rodkin, el estudio cambió los acertijos clásicos por decisiones contrarreloj y dilemas morales."
         },
         companyId: "telltale"
     },
@@ -538,8 +538,7 @@ const GAMES_DATA = [
             en: "BioWare focused on character-driven narratives, where the player's loyalty missions directly impacted the chances of survival in the finale. The game moved away from the complex inventory of the first game to focus on cinematic pacing and polished shooting mechanics.",
             es: "BioWare se centró en narrativas impulsadas por los personajes, donde las misiones de lealtad afectaban directamente a las posibilidades de supervivencia en el final. El juego se alejó del inventario complejo del primero para centrarse en el ritmo cinematográfico."
         },
-        companyId: "bioware",
-        image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRLU9X5EmMGg1oZz5DuHql8e5MsrsgJQ1zmrg&s"
+        companyId: "bioware"
     },
     {
         id: "hollow-knight",
@@ -2929,6 +2928,61 @@ const COMPANIES_DATA = [
         description: {
             en: "Quantic Dream SA is a French video game developer and publisher based in Paris, known for Heavy Rain and Detroit: Become Human.",
             es: "Quantic Dream SA es un desarrollador y editor de videojuegos francés con sede en París, conocido por Heavy Rain y Detroit: Become Human."
+        }
+    },
+    {
+        id: "cdprojekt",
+        name: "CD Projekt Red",
+        image: "https://www.google.com/s2/favicons?domain=cdprojektred.com&sz=128",
+        founded: "2002",
+        headquarters: "Varsovia, Polonia",
+        description: {
+            en: "CD Projekt Red is a Polish video game developer known for The Witcher series and Cyberpunk 2077.",
+            es: "CD Projekt Red es un estudio polaco de videojuegos conocido por la saga The Witcher y Cyberpunk 2077."
+        }
+    },
+    {
+        id: "relogic",
+        name: "Re-Logic",
+        image: "https://www.google.com/s2/favicons?domain=re-logic.com&sz=128",
+        founded: "2011",
+        headquarters: "Indiana, Estados Unidos",
+        description: {
+            en: "Re-Logic is an American independent game developer best known for creating Terraria.",
+            es: "Re-Logic es un estudio independiente estadounidense reconocido principalmente por crear Terraria."
+        }
+    },
+    {
+        id: "maddymakesgames",
+        name: "Maddy Makes Games",
+        image: "https://www.google.com/s2/favicons?domain=maddymakesgames.com&sz=128",
+        founded: "2012",
+        headquarters: "Vancouver, Canadá",
+        description: {
+            en: "Maddy Makes Games is a Canadian indie studio led by Maddy Thorson, creator of TowerFall and Celeste.",
+            es: "Maddy Makes Games es un estudio independiente canadiense liderado por Maddy Thorson, creador de TowerFall y Celeste."
+        }
+    },
+    {
+        id: "crystaldynamics",
+        name: "Crystal Dynamics",
+        image: "https://www.google.com/s2/favicons?domain=crystaldynamics.com&sz=128",
+        founded: "1992",
+        headquarters: "San Mateo, California, EE. UU.",
+        description: {
+            en: "Crystal Dynamics is an American video game developer known for the Tomb Raider reboot trilogy and Legacy of Kain.",
+            es: "Crystal Dynamics es un desarrollador estadounidense conocido por la trilogía moderna de Tomb Raider y Legacy of Kain."
+        }
+    },
+    {
+        id: "bluetwelve",
+        name: "BlueTwelve Studio",
+        image: "https://www.google.com/s2/favicons?domain=bluetwelve.studio&sz=128",
+        founded: "2016",
+        headquarters: "Montpellier, Francia",
+        description: {
+            en: "BlueTwelve Studio is a French independent game developer based in Montpellier, creator of Stray.",
+            es: "BlueTwelve Studio es un estudio independiente francés con sede en Montpellier, creador de Stray."
         }
     }
 ];
