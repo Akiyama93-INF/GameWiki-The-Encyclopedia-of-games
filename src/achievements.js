@@ -72,15 +72,25 @@ let unlockedAchievements = [];
 function loadAchievements() {
     const savedStats = localStorage.getItem('gamewiki-stats');
     if (savedStats) {
-        const parsed = JSON.parse(savedStats);
-        userStats = { ...userStats, ...parsed };
-        userStats.viewedIds = new Set(parsed.viewedIds || []);
-        userStats.dealsCheckedIds = new Set(parsed.dealsCheckedIds || []);
+        try {
+            const parsed = JSON.parse(savedStats);
+            userStats = { ...userStats, ...parsed };
+            userStats.viewedIds = new Set(parsed.viewedIds || []);
+            userStats.dealsCheckedIds = new Set(parsed.dealsCheckedIds || []);
+        } catch (e) {
+            console.warn('Failed to parse saved achievement stats:', e);
+        }
     }
 
     const savedUnlocked = localStorage.getItem('gamewiki-unlocked');
     if (savedUnlocked) {
-        unlockedAchievements = JSON.parse(savedUnlocked);
+        try {
+            const parsedUnlocked = JSON.parse(savedUnlocked);
+            unlockedAchievements = Array.isArray(parsedUnlocked) ? parsedUnlocked : [];
+        } catch (e) {
+            console.warn('Failed to parse unlocked achievements:', e);
+            unlockedAchievements = [];
+        }
     }
 }
 
@@ -147,9 +157,7 @@ function checkAchievements() {
         }
     });
 
-    if (newlyUnlocked || true) { // Always save stats even if no new achievement
-        saveAchievements();
-    }
+    saveAchievements();
 }
 
 function showAchievementUnlock(ach) {

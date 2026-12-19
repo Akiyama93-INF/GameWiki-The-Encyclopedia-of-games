@@ -1,14 +1,14 @@
-const CACHE_NAME = 'gamewiki-v5';
+const CACHE_NAME = 'gamewiki-v8';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
     './manifest.json',
-    './src/main.js?v=2.5',
-    './src/styles.css?v=2.5',
-    './src/data.js?v=2.5',
-    './src/rawg-api.js?v=2.5',
-    './src/search-functions.js?v=2.5',
-    './src/achievements.js?v=2.5',
+    './src/main.js?v=2.8',
+    './src/styles.css?v=2.8',
+    './src/data.js?v=2.8',
+    './src/rawg-api.js?v=2.8',
+    './src/search-functions.js?v=2.8',
+    './src/achievements.js?v=2.8',
     './public/logo.png',
     './public/icons/icon-192.png',
     './public/icons/icon-512.png'

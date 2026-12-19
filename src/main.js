@@ -329,7 +329,6 @@ const el = {
     wikiContainer: document.getElementById('wiki-container'),
     wikiSidebar: document.getElementById('wiki-sidebar'),
     wikiArticle: document.getElementById('wiki-article'),
-    wikiAppearanceSidebar: document.getElementById('wiki-appearance-sidebar'),
     gameGrid: document.getElementById('game-grid'),
     genreFilter: document.getElementById('genre-filter'),
     homeLink: document.getElementById('home-link'),
@@ -1422,20 +1421,37 @@ window.openRandomGame = function () {
 /**
  * Helper to render the genre filter bar + catalog sort/random toolbar
  */
-function renderGenreFilter(activeGenre) {
-    const allGenres = new Set();
+function getCanonicalGenres() {
+    const genreMap = new Map();
+    const preferCapitalized = (a, b) => {
+        const aUpper = /^[A-Z]/.test(a);
+        const bUpper = /^[A-Z]/.test(b);
+        if (aUpper && !bUpper) return a;
+        if (!aUpper && bUpper) return b;
+        return a;
+    };
     GAMES_DATA.forEach(game => {
-        if (game.genre) {
-            game.genre.split(',').forEach(g => allGenres.add(g.trim()));
-        }
+        if (!game.genre) return;
+        game.genre.split(',').forEach(raw => {
+            const trimmed = raw.trim();
+            if (!trimmed) return;
+            const key = trimmed.toLowerCase();
+            if (!genreMap.has(key)) {
+                genreMap.set(key, trimmed.charAt(0).toUpperCase() + trimmed.slice(1));
+            } else {
+                genreMap.set(key, preferCapitalized(genreMap.get(key), trimmed));
+            }
+        });
     });
-
-    // Fallback genres if GAMES_DATA is empty
-    if (allGenres.size === 0) {
-        ['Action', 'Adventure', 'RPG', 'Shooter', 'Indie', 'Strategy', 'Puzzle', 'Platformer', 'Sports', 'Racing', 'Fighting'].forEach(g => allGenres.add(g));
+    if (genreMap.size === 0) {
+        ['Action', 'Adventure', 'RPG', 'Shooter', 'Indie', 'Strategy', 'Puzzle', 'Platformer', 'Sports', 'Racing', 'Fighting']
+            .forEach(g => genreMap.set(g.toLowerCase(), g));
     }
+    return Array.from(genreMap.values()).sort((a, b) => a.localeCompare(b));
+}
 
-    const sortedGenres = Array.from(allGenres).sort();
+function renderGenreFilter(activeGenre) {
+    const sortedGenres = getCanonicalGenres();
     const isExpanded = currentState.isFilterExpanded;
     const isEs = currentState.lang === 'es';
     const ord = currentState.discoverOrdering || '-added';
@@ -1529,12 +1545,15 @@ function transformRAWGToGame(rawgGame) {
         developer: developerNames || '',
         companyId: developersArr[0]?.slug || '',
         genre: rawgGame.genres?.map(g => g.name).join(', ') || '',
-        releaseDate: rawgGame.released || 'N/A',
+        releaseDate: rawgGame.tba ? 'TBA' : (rawgGame.released || 'N/A'),
+        tba: Boolean(rawgGame.tba),
         platformsSummary,
         image: rawgGame.background_image,
         rawg: {
             id: rawgGame.id,
             slug: rawgGame.slug,
+            released: rawgGame.released || null,
+            tba: Boolean(rawgGame.tba),
             rating: rawgGame.rating,
             ratingsCount: rawgGame.ratings_count,
             metacritic: rawgGame.metacritic,
@@ -1570,16 +1589,33 @@ function renderGameCard(game, container) {
     }
 
     const localizedDesc = game.description?.[currentState.lang] || '';
+    const year = game.releaseDate && game.releaseDate !== 'N/A' && game.releaseDate !== 'TBA' ? game.releaseDate.split('-')[0] : '';
+    const primaryGenres = game.genre ? game.genre.split(',').slice(0, 2).map(g => g.trim()).filter(Boolean) : [];
+    const chips = [
+        ...(year ? [`<span class="card-meta-chip card-meta-year">${escapeHtml(year)}</span>`] : []),
+        ...primaryGenres.map(g => `<span class="card-meta-chip">${escapeHtml(g)}</span>`)
+    ].join('');
+    const playStatus = getGamePlayStatus(game.id);
+    const review = currentState.userReviews?.[game.id];
+    const t = UI_TEXT[currentState.lang];
+    const statusLabels = { playing: t.playing, completed: t.completed, wantToPlay: t.wantToPlay };
+    const userBadgesHtml = (playStatus || review?.rating) ? `
+        <div class="card-user-badges">
+            ${playStatus ? `<span class="card-status-badge ${escapeHtml(playStatus)}">${escapeHtml(statusLabels[playStatus] || playStatus)}</span>` : ''}
+            ${review?.rating ? `<span class="card-user-rating">★ ${review.rating}</span>` : ''}
+        </div>
+    ` : '';
+
     let bodyHtml = '';
     if (localizedDesc) {
-        bodyHtml = `<p>${escapeHtml(localizedDesc)}</p>`;
+        bodyHtml = `
+            <p>${escapeHtml(localizedDesc)}</p>
+            <div class="card-meta-tags">
+                ${chips ? `<div class="card-meta-chips">${chips}</div>` : ''}
+                ${userBadgesHtml}
+            </div>
+        `;
     } else {
-        const year = game.releaseDate && game.releaseDate !== 'N/A' ? game.releaseDate.split('-')[0] : '';
-        const primaryGenres = game.genre ? game.genre.split(',').slice(0, 2).map(g => g.trim()).filter(Boolean) : [];
-        const chips = [
-            ...primaryGenres.map(g => `<span class="card-meta-chip">${escapeHtml(g)}</span>`),
-            ...(year ? [`<span class="card-meta-chip card-meta-year">${escapeHtml(year)}</span>`] : [])
-        ].join('');
         const platformsHtml = game.platformsSummary
             ? `<div class="card-meta-platforms">${escapeHtml(game.platformsSummary)}</div>`
             : '';
@@ -1588,6 +1624,7 @@ function renderGameCard(game, container) {
             <div class="card-meta-tags">
                 ${chips ? `<div class="card-meta-chips">${chips}</div>` : ''}
                 ${platformsHtml}
+                ${userBadgesHtml}
             </div>
         `;
     }
@@ -1929,7 +1966,7 @@ function renderProfile(isFromPopState = false, activeTab = null) {
             </div>
             <div class="profile-stat-card clickable" onclick="document.getElementById('achievements-btn')?.click()">
                 <span class="stat-num">${unlockedList.length}/${totalAch}</span>
-                <span class="stat-label">${t.achievements}</span>
+                <span class="stat-label">${isEs ? 'Logros' : 'Trophies'}</span>
             </div>
         </div>
 
@@ -1976,7 +2013,7 @@ function renderProfile(isFromPopState = false, activeTab = null) {
 
         <div id="edit-profile-modal" class="modal hidden" onclick="if(event.target === this) toggleEditProfile()">
             <div class="modal-content profile-edit-modal">
-                <span class="close-modal" onclick="toggleEditProfile()">&times;</span>
+                <button type="button" class="close-modal" onclick="toggleEditProfile()" aria-label="${isEs ? 'Cerrar' : 'Close'}">&times;</button>
                 <h2>${t.editProfile}</h2>
                 <div class="form-group">
                     <label>${t.userName}</label>
@@ -2231,6 +2268,11 @@ function renderWiki(isSilentUpdate = false) {
 
     // Check for requirements, history & dev content to decide visibility
     const enriched = isGame ? (currentState.enrichedData[item.id] || item.rawg) : null;
+    const releaseInfo = isGame ? getGameReleaseStatus(item, enriched) : null;
+    const platformsList = isGame ? getGamePlatforms(item, enriched) : [];
+    const isUnreleased = isGame && (releaseInfo.status === 'upcoming' || releaseInfo.status === 'tba');
+    const isEs = currentState.lang === 'es';
+    const hasGallery = isGame && Array.isArray(enriched?.screenshots) && enriched.screenshots.length > 0;
     const requirementsHtml = isGame ? renderSystemRequirements(enriched) : '';
     const hasRequirements = requirementsHtml.trim().length > 0;
     const manualDesc = isGame ? MANUAL_DESCRIPTIONS[item.id.replace('rawg-', '')]?.[currentState.lang] : null;
@@ -2239,14 +2281,15 @@ function renderWiki(isSilentUpdate = false) {
 
     const visibleSections = [
         { id: 'intro', title: currentState.lang === 'es' ? 'Introducción' : 'Introduction', show: true },
-        { id: 'gallery', title: currentState.lang === 'es' ? 'Galería' : 'Gallery', show: true },
+        { id: 'gallery', title: currentState.lang === 'es' ? 'Galería' : 'Gallery', show: hasGallery },
         { id: 'achievements', title: currentState.lang === 'es' ? 'Logros' : 'Achievements', show: isGame },
         { id: 'requirements', title: currentState.lang === 'es' ? 'Requerimientos' : 'Requirements', show: isGame && hasRequirements },
         { id: 'trailers', title: currentState.lang === 'es' ? 'Tráilers' : 'Trailers', show: isGame },
         { id: 'dlcs', title: currentState.lang === 'es' ? 'Contenido Adicional' : 'Additional Content', show: isGame },
         { id: 'history', title: currentState.lang === 'es' ? 'Historia' : 'History', show: hasHistory },
         { id: 'dev', title: currentState.lang === 'es' ? 'Desarrollo' : 'Development', show: hasDev },
-        { id: 'related', title: currentState.lang === 'es' ? 'Relacionados' : 'Related', show: isGame }
+        { id: 'related', title: currentState.lang === 'es' ? 'Relacionados' : 'Related', show: isGame },
+        { id: 'personal-review', title: currentState.lang === 'es' ? 'Diario Gamer' : 'Gamer Journal', show: isGame }
     ].filter(s => isGame ? s.show : (s.id === 'intro' || s.id === 'history' || s.id === 'catalog'));
 
     // 1. Contents Sidebar (Left)
@@ -2309,7 +2352,7 @@ function renderWiki(isSilentUpdate = false) {
     `;
 
     // 2. Main Article Content
-    const tocHtml = isGame ? generateTableOfContents(item) : '';
+    const tocHtml = isGame ? generateTableOfContents(visibleSections) : '';
 
     // 2. Main Article Content
     let articleHtml = `
@@ -2360,12 +2403,17 @@ function renderWiki(isSilentUpdate = false) {
                             <option value="playing" ${getGamePlayStatus(item.id) === 'playing' ? 'selected' : ''}>${t.playing}</option>
                             <option value="completed" ${getGamePlayStatus(item.id) === 'completed' ? 'selected' : ''}>${t.completed}</option>
                         </select>
-                        <button class="btn-check-deals" onclick="openDealsModal('${escapeJsArg(item.id)}')" style="margin-top: 0; padding: 0.55rem 0.9rem; width: auto; font-size: 0.78rem;">
+                        <button class="btn-check-deals ${isUnreleased ? 'availability-mode' : ''}" onclick="openDealsModal('${escapeJsArg(item.id)}')" style="margin-top: 0; padding: 0.55rem 0.9rem; width: auto; font-size: 0.78rem;">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
-                                <line x1="7" y1="7" x2="7.01" y2="7"/>
+                                ${isUnreleased
+                                    ? '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'
+                                    : '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'
+                                }
                             </svg>
-                            ${currentState.lang === 'es' ? 'Consultar Ofertas' : 'Check Deals'}
+                            ${isUnreleased
+                                ? (isEs ? 'Disponibilidad' : 'Availability')
+                                : (isEs ? 'Consultar Ofertas' : 'Check Deals')
+                            }
                         </button>
                         <button class="share-btn" onclick="shareGame('${escapeJsArg(item.id)}', '${escapeJsArg(isGame ? item.title : item.name)}')" title="${currentState.lang === 'es' ? 'Compartir' : 'Share'}" style="margin: 0; width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 50%; cursor: pointer; color: var(--text); transition: all 0.3s;">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8m-4-6l-4-4-4 4m4-4v13"/></svg>
@@ -2409,8 +2457,27 @@ function renderWiki(isSilentUpdate = false) {
                             </div>
                             <div class="infobox-row">
                                 <div class="infobox-label">${t.release}</div>
-                                <div class="infobox-value">${item.releaseDate}</div>
+                                <div class="infobox-value">
+                                    ${releaseInfo.date && releaseInfo.date !== 'TBA' && releaseInfo.date !== 'N/A'
+                                        ? escapeHtml(releaseInfo.date)
+                                        : (isEs ? 'Por anunciar' : 'TBA')}
+                                    ${releaseInfo.status === 'upcoming'
+                                        ? ` <span class="release-status-badge upcoming">${isEs ? 'Próximamente' : 'Upcoming'}</span>`
+                                        : releaseInfo.status === 'tba'
+                                            ? ` <span class="release-status-badge tba">${isEs ? 'Sin fecha' : 'TBA'}</span>`
+                                            : ''}
+                                </div>
                             </div>
+                            ${platformsList.length > 0 ? `
+                                <div class="infobox-row">
+                                    <div class="infobox-label">${isEs ? 'Plataformas' : 'Platforms'}</div>
+                                    <div class="infobox-value">
+                                        <div class="infobox-platforms">
+                                            ${platformsList.map(p => `<span class="platform-pill">${escapeHtml(p)}</span>`).join('')}
+                                        </div>
+                                    </div>
+                                </div>
+                            ` : ''}
                             ${(currentState.enrichedData[item.id] || item.rawg) ? `
                                 <div class="infobox-row">
                                     <div class="infobox-label" title="ESRB">${currentState.lang === 'es' ? 'Clasificación' : 'Age Rating'}</div>
@@ -2443,13 +2510,25 @@ function renderWiki(isSilentUpdate = false) {
                 <div class="disambiguation-box">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M11 9h2V7h-2v2zm1 11c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-18C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-6h-2v6z"/></svg>
                     <span>${isGame
-            ? (currentState.lang === 'es' ? `Este artículo trata sobre el videojuego de ${item.releaseDate.split('-')[0]}.` : `This article is about the ${item.releaseDate.split('-')[0]} video game.`)
-            : (currentState.lang === 'es' ? `Este artículo trata sobre la empresa desarrolladora.` : `This article is about the development company.`)
+            ? (releaseInfo.status === 'upcoming'
+                ? (isEs
+                    ? `Este artículo trata sobre el próximo videojuego previsto para ${escapeHtml(releaseInfo.date || releaseInfo.year || '')}.`
+                    : `This article is about the upcoming video game scheduled for ${escapeHtml(releaseInfo.date || releaseInfo.year || '')}.`)
+                : releaseInfo.status === 'tba'
+                    ? (isEs
+                        ? 'Este artículo trata sobre un videojuego anunciado aún sin fecha de lanzamiento confirmada.'
+                        : 'This article is about an announced video game with no confirmed release date yet.')
+                    : releaseInfo.year
+                        ? (isEs
+                            ? `Este artículo trata sobre el videojuego de ${escapeHtml(releaseInfo.year)}.`
+                            : `This article is about the ${escapeHtml(releaseInfo.year)} video game.`)
+                        : (isEs ? 'Este artículo trata sobre este videojuego.' : 'This article is about this video game.'))
+            : (isEs ? 'Este artículo trata sobre la empresa desarrolladora.' : 'This article is about the development company.')
         }</span>
                 </div>
 
                 <div class="article-toc-box" style="margin-bottom: 2rem;">
-                    ${isGame ? generateTableOfContents(item) : ''}
+                    ${tocHtml}
                 </div>
 
                 <div class="wiki-content">
@@ -2469,7 +2548,7 @@ function renderWiki(isSilentUpdate = false) {
                         })()}
                     </section>
                     
-                    ${isGame && (currentState.enrichedData[item.id] || item.rawg)?.screenshots ? `
+                    ${hasGallery ? `
                         <section id="gallery" style="margin-top: 2rem;">
                             <h2 style="border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; margin-bottom: 1.5rem;">
                                 ${currentState.lang === 'es' ? 'Galería de Imágenes' : 'Image Gallery'}
@@ -2579,8 +2658,8 @@ function renderWiki(isSilentUpdate = false) {
                             <ul class="game-list-horizontal" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; list-style: none; padding: 0;">
                                 ${GAMES_DATA.filter(g => g.companyId === item.id).map(g => `
                                     <li>
-                                        <div class="mini-card" onclick="event.stopPropagation(); window.dispatchEvent(new CustomEvent('nav', {detail: '${escapeJsArg(g.id)}'}))">
-                                            <img src="${getGameImage(g)}" alt="${escapeHtml(g.title)}" loading="lazy" style="width: 100%; height: 90px; object-fit: cover; border-radius: 6px; margin-bottom: 0.5rem;">
+                                        <div class="mini-card company-catalog-card" onclick="event.stopPropagation(); window.dispatchEvent(new CustomEvent('nav', {detail: '${escapeJsArg(g.id)}'}))">
+                                            <img src="${getGameImage(g)}" alt="${escapeHtml(g.title)}" loading="lazy">
                                             <span style="font-size: 0.85rem; font-weight: 600; display: block;">${escapeHtml(g.title)}</span>
                                             <span style="font-size: 0.72rem; color: var(--text-muted);">${g.releaseDate ? g.releaseDate.split('-')[0] : ''}</span>
                                         </div>
@@ -2596,9 +2675,6 @@ function renderWiki(isSilentUpdate = false) {
     `;
 
     el.wikiArticle.innerHTML = articleHtml;
-
-    // 3. Right Sidebar (Now optional or for extra info)
-    el.wikiAppearanceSidebar.classList.add('hidden'); // Hide the right sidebar as requested to use left
 
     applyWikiAppearance();
     setupWikiListeners();
@@ -2762,27 +2838,8 @@ async function loadLocalizedWikipediaSummary(item) {
     }
 }
 
-function generateTableOfContents(item) {
-    const isGame = !!item.releaseDate;
-    const enriched = currentState.enrichedData[item.id] || item.rawg;
-    const manualDesc = isGame ? MANUAL_DESCRIPTIONS[item.id.replace('rawg-', '')]?.[currentState.lang] : null;
-    const hasHistory = isGame ? Boolean(item.detailedHistory?.[currentState.lang] || manualDesc) : true;
-    const hasDev = isGame && Boolean(item.development?.[currentState.lang]);
-
-    const sections = [
-        { id: 'intro', title: currentState.lang === 'es' ? 'Introducción' : 'Introduction', show: true },
-        { id: 'gallery', title: currentState.lang === 'es' ? 'Galería' : 'Gallery', show: !!enriched?.screenshots },
-        { id: 'achievements', title: currentState.lang === 'es' ? 'Logros' : 'Achievements', show: true },
-        { id: 'requirements', title: currentState.lang === 'es' ? 'Requerimientos' : 'Requirements', show: !!enriched?.platforms || !!enriched?.steamRequirements },
-        { id: 'trailers', title: currentState.lang === 'es' ? 'Tráilers' : 'Trailers', show: true },
-        { id: 'dlcs', title: currentState.lang === 'es' ? 'Contenido Adicional' : 'Additional Content', show: true },
-        { id: 'history', title: currentState.lang === 'es' ? 'Historia' : 'History', show: hasHistory },
-        { id: 'dev', title: currentState.lang === 'es' ? 'Desarrollo' : 'Development', show: hasDev },
-        { id: 'related', title: currentState.lang === 'es' ? 'Relacionados' : 'Related', show: !!item.relatedGames || isGame }
-    ];
-
-    // Ensure IDs exist in the DOM or fallback
-    const visibleSections = sections.filter(s => s.show);
+function generateTableOfContents(visibleSections = []) {
+    if (!Array.isArray(visibleSections) || visibleSections.length === 0) return '';
 
     return `
         <div class="toc-container">
@@ -3071,31 +3128,204 @@ function setupWikiListeners() {
     });
 }
 
-// --- Store & Pricing Logic (CheapShark Integration) ---
-async function fetchGameDeals(gameTitle) {
+// --- Authentic Release Status, Platform & Strict Store Helpers ---
+function normalizeStrictGameTitle(title) {
+    return String(title || '')
+        .toLowerCase()
+        .replace(/\s*\([^)]*\)\s*/g, ' ')
+        .replace(/&/g, ' and ')
+        .replace(/[:\-–—'"`´’.,!?/]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function getGameReleaseStatus(item, enriched = null) {
+    const tba = Boolean(enriched?.tba ?? item?.tba);
+    const rawDate = String(enriched?.released || item?.releaseDate || '').trim();
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const todayStr = `${yyyy}-${mm}-${dd}`;
+
+    if (tba || !rawDate || rawDate === 'TBA' || rawDate === 'N/A') {
+        return { status: 'tba', date: null, year: null };
+    }
+
+    const fullMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (fullMatch) {
+        return {
+            status: rawDate > todayStr ? 'upcoming' : 'released',
+            date: rawDate,
+            year: fullMatch[1]
+        };
+    }
+
+    const yearMatch = rawDate.match(/^(\d{4})$/);
+    if (yearMatch) {
+        const yearNum = parseInt(yearMatch[1], 10);
+        return {
+            status: yearNum > yyyy ? 'upcoming' : 'released',
+            date: rawDate,
+            year: yearMatch[1]
+        };
+    }
+
+    // Fallback for free-text dates containing a 4-digit year (e.g., "May 2026")
+    const embeddedYear = rawDate.match(/\b(19|20)\d{2}\b/);
+    if (embeddedYear) {
+        const yearNum = parseInt(embeddedYear[0], 10);
+        return {
+            status: yearNum > yyyy ? 'upcoming' : 'released',
+            date: rawDate,
+            year: embeddedYear[0]
+        };
+    }
+
+    return { status: 'tba', date: null, year: null };
+}
+
+function getGamePlatforms(item, enriched = null) {
+    const rawPlatforms = enriched?.platforms?.length
+        ? enriched.platforms
+        : (item?.rawg?.platforms?.length ? item.rawg.platforms : []);
+
+    const names = [];
+    const seen = new Set();
+
+    const pushName = (val) => {
+        const clean = String(val || '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (!seen.has(key)) {
+            seen.add(key);
+            names.push(clean);
+        }
+    };
+
+    rawPlatforms.forEach(p => {
+        if (typeof p === 'string') pushName(p);
+        else if (p && p.name) pushName(p.name);
+        else if (p && p.platform?.name) pushName(p.platform.name);
+    });
+
+    if (names.length === 0 && item?.platformsSummary) {
+        String(item.platformsSummary).split(',').forEach(pushName);
+    }
+
+    return names;
+}
+
+function isGameAvailableOnPC(item, enriched = null, storeLinks = []) {
+    if (item?.id && typeof STEAM_APP_IDS !== 'undefined' && STEAM_APP_IDS[item.id]) return true;
+    if (enriched?.steamAppId) return true;
+    if (Array.isArray(storeLinks) && storeLinks.some(s => s && s.category === 'pc')) return true;
+
+    const platforms = getGamePlatforms(item, enriched);
+    if (platforms.some(p => /\b(pc|windows|macos|mac|linux)\b/i.test(p))) {
+        return true;
+    }
+
+    if (platforms.length === 0 && (!storeLinks || storeLinks.length === 0)) {
+        return null; // Unknown yet — allow strict title match
+    }
+    return false;
+}
+
+function resolveSteamAppId(game, enriched = null, storeLinks = []) {
+    const localId = game?.id && typeof STEAM_APP_IDS !== 'undefined' ? STEAM_APP_IDS[game.id] : null;
+    if (localId) return String(localId);
+    if (enriched?.steamAppId) return String(enriched.steamAppId);
+    if (typeof extractSteamAppIdFromStores === 'function') {
+        const extracted = extractSteamAppIdFromStores(storeLinks);
+        if (extracted) return String(extracted);
+    }
+    return null;
+}
+
+function detectStoreBrand(storeName = '', url = '') {
+    const hay = `${storeName} ${url}`.toLowerCase();
+    if (hay.includes('playstation')) return { brand: 'ps', category: 'console' };
+    if (hay.includes('xbox')) return { brand: 'xbox', category: 'console' };
+    if (hay.includes('nintendo')) return { brand: 'nintendo', category: 'console' };
+    if (hay.includes('app store') || hay.includes('apple') || hay.includes('google play') || hay.includes('play.google')) {
+        return { brand: 'mobile', category: 'mobile' };
+    }
+    if (hay.includes('steam')) return { brand: 'steam', category: 'pc' };
+    if (hay.includes('epic') || hay.includes('gog') || hay.includes('itch')) return { brand: 'pc', category: 'pc' };
+    return { brand: 'web', category: 'other' };
+}
+
+function mergeGameStoreLinks(rawgStoreLinks = [], staticStores = []) {
+    const merged = [];
+    const seenUrls = new Set();
+
+    const addStore = (s) => {
+        if (!s || !s.url || !/^https?:\/\//i.test(String(s.url).trim())) return;
+        const url = String(s.url).trim();
+        if (seenUrls.has(url)) return;
+        seenUrls.add(url);
+        const inferred = detectStoreBrand(s.name, url);
+        merged.push({
+            name: s.name || 'Store',
+            url,
+            brand: s.brand || inferred.brand,
+            category: s.category || inferred.category
+        });
+    };
+
+    if (Array.isArray(rawgStoreLinks)) rawgStoreLinks.forEach(addStore);
+    if (Array.isArray(staticStores)) staticStores.forEach(addStore);
+    return merged;
+}
+
+// --- Fetch Timeout Helper ---
+async function fetchWithTimeout(url, timeoutMs = 4500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-        // 1. Search for game to get ID
-        // Note: 'exact=1' helps avoid unrelated titles
-        const searchRes = await fetch(`https://www.cheapshark.com/api/1.0/games?title=${encodeURIComponent(gameTitle)}&limit=1&exact=0`);
+        return await fetch(url, { signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// --- Store & Pricing Logic (CheapShark Integration) ---
+async function fetchGameDeals(gameTitle, steamAppId = null) {
+    try {
+        // 1. Search up to 10 candidates so we can match strictly (never blindly take result[0])
+        const searchRes = await fetchWithTimeout(`https://www.cheapshark.com/api/1.0/games?title=${encodeURIComponent(gameTitle)}&limit=10&exact=0`, 4500);
+        if (!searchRes.ok) return null;
         const searchData = await searchRes.json();
 
-        if (!searchData || searchData.length === 0) return null;
+        if (!Array.isArray(searchData) || searchData.length === 0) return null;
 
-        const bestMatch = searchData[0]; // Take the first result
+        let bestMatch = null;
+        if (steamAppId) {
+            bestMatch = searchData.find(c => c.steamAppID && String(c.steamAppID) === String(steamAppId)) || null;
+        }
+        if (!bestMatch) {
+            const targetNorm = normalizeStrictGameTitle(gameTitle);
+            bestMatch = searchData.find(c => normalizeStrictGameTitle(c.external) === targetNorm) || null;
+        }
+
+        // Strict guarantee: if no exact title or Steam App ID match exists, return null
+        if (!bestMatch) return null;
+
         const gameId = bestMatch.gameID;
 
-        // 2. Get deals for this specific game
-        const dealsRes = await fetch(`https://www.cheapshark.com/api/1.0/games?id=${gameId}`);
+        // 2. Get deals for this verified game
+        const dealsRes = await fetchWithTimeout(`https://www.cheapshark.com/api/1.0/games?id=${gameId}`, 4500);
+        if (!dealsRes.ok) return null;
         const dealsData = await dealsRes.json();
 
         if (!dealsData || !dealsData.deals || dealsData.deals.length === 0) return null;
 
-        // 3. Map useful stores (we only want major ones usually)
-        // Store IDs: 1=Steam, 7=GOG, 25=Epic, 11=Humble, 8=Origin(EA), 13=Uplay
+        // 3. Map major PC stores (1=Steam, 7=GOG, 25=Epic, 11=Humble, 8=Origin(EA), 13=Uplay)
         const validStoreIds = ['1', '7', '25', '8', '11', '13'];
         const deals = dealsData.deals.filter(d => validStoreIds.includes(d.storeID));
+        if (deals.length === 0) return null;
 
-        // Get Store metadata (cached or constant map would be better but let's map manually for speed)
         const storeMeta = {
             '1': { name: 'Steam', logo: 'https://www.cheapshark.com/img/stores/logos/0.png' },
             '7': { name: 'GOG', logo: 'https://www.cheapshark.com/img/stores/logos/6.png' },
@@ -3116,7 +3346,7 @@ async function fetchGameDeals(gameTitle) {
 
     } catch (e) {
         console.error("Failed to fetch deals", e);
-        return null; // Fallback to whatever was there before
+        return null;
     }
 }
 
@@ -3234,9 +3464,9 @@ async function fetchSteamAppDetails(appId, filters, country = null) {
     const params = new URLSearchParams({ appids: String(appId), filters });
     if (country) params.set('cc', country);
 
-    // 1. Try own serverless Steam proxy first
+    // 1. Try own serverless Steam proxy first (with fast timeout)
     try {
-        const res = await fetch(`${proxyBase}?${params.toString()}`);
+        const res = await fetchWithTimeout(`${proxyBase}?${params.toString()}`, 3500);
         if (res.ok) {
             const data = await res.json();
             if (data && data[appId] && data[appId].success) {
@@ -3252,7 +3482,7 @@ async function fetchSteamAppDetails(appId, filters, country = null) {
     const fallbackUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
 
     try {
-        const res = await fetch(fallbackUrl);
+        const res = await fetchWithTimeout(fallbackUrl, 3500);
         const data = await res.json();
         if (data && data[appId] && data[appId].success) {
             return data[appId].data;
@@ -3766,10 +3996,12 @@ function setupEventListeners() {
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', (e) => {
-        // Search: '/'
-        if (e.key === '/' && document.activeElement !== el.search) {
+        // Search: '/' or Ctrl/Cmd + K
+        const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+        if (((e.key === '/' && !isTyping) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'))) {
             e.preventDefault();
             el.search.focus();
+            el.search.select?.();
         }
 
         // Home: Alt + H
@@ -3805,7 +4037,7 @@ function setupEventListeners() {
     const backToTopBtn = document.getElementById('back-to-top-btn');
     if (backToTopBtn) {
         window.addEventListener('scroll', () => {
-            backToTopBtn.classList.toggle('visible', window.scrollY > 450);
+            backToTopBtn.classList.toggle('visible', window.scrollY > 550);
         }, { passive: true });
         backToTopBtn.onclick = () => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3865,19 +4097,8 @@ function initializeSearchFilters() {
 
     if (!genreSelect) return;
 
-    // 1. Populate Genre Select
-    const genres = new Set();
-    GAMES_DATA.forEach(g => {
-        if (g.genre) {
-            g.genre.split(',').forEach(s => genres.add(s.trim()));
-        }
-    });
-
-    if (genres.size === 0) {
-        ['Action', 'Adventure', 'RPG', 'Shooter', 'Indie', 'Strategy', 'Puzzle', 'Platformer', 'Sports', 'Racing', 'Fighting'].forEach(g => genres.add(g));
-    }
-
-    Array.from(genres).sort().forEach(g => {
+    // 1. Populate Genre Select (case-insensitively deduplicated)
+    getCanonicalGenres().forEach(g => {
         const opt = document.createElement('option');
         opt.value = g;
         opt.textContent = g;
@@ -4237,9 +4458,14 @@ async function openDealsModal(gameId) {
     modal.classList.add('visible');
 
     const isEs = currentState.lang === 'es';
-    title.textContent = isEs ? `Ofertas para ${game.title}` : `Deals for ${game.title}`;
+    const enriched = currentState.enrichedData[game.id] || game.rawg || null;
+    const releaseInfo = getGameReleaseStatus(game, enriched);
+    const isUnreleased = releaseInfo.status === 'upcoming' || releaseInfo.status === 'tba';
+    title.textContent = isUnreleased
+        ? (isEs ? `Disponibilidad: ${game.title}` : `Availability: ${game.title}`)
+        : (isEs ? `Ofertas y Tiendas: ${game.title}` : `Deals & Stores: ${game.title}`);
 
-    // Inject or update LatAm currency selector toolbar above #modal-stores
+    // Inject or update LatAm currency selector toolbar above #modal-stores (hidden until live PC prices exist)
     const selectedRegion = getUserCountryCode();
     let toolbar = document.getElementById('deals-toolbar');
     if (!toolbar) {
@@ -4248,6 +4474,7 @@ async function openDealsModal(gameId) {
         toolbar.className = 'deals-toolbar';
         container.parentNode.insertBefore(toolbar, container);
     }
+    toolbar.classList.add('hidden');
     toolbar.innerHTML = `
         <label for="deals-region-select" class="deals-region-label">
             ${isEs ? 'Moneda / Región (LatAm):' : 'Currency / Region (LatAm):'}
@@ -4263,7 +4490,10 @@ async function openDealsModal(gameId) {
     container.innerHTML = `
         <div class="store-loading" style="justify-content: center; height: 100px;">
             <div class="loading-spinner" style="width: 30px; height: 30px;"></div>
-            <span style="font-size: 1.1rem;">${isEs ? 'Buscando mejores precios...' : 'Finding best deals...'}</span>
+            <span style="font-size: 1.05rem;">${isUnreleased
+                ? (isEs ? 'Consultando disponibilidad oficial...' : 'Checking official availability...')
+                : (isEs ? 'Buscando precios y tiendas verificadas...' : 'Finding verified prices and stores...')
+            }</span>
         </div>
     `;
 
@@ -4271,105 +4501,227 @@ async function openDealsModal(gameId) {
 }
 
 async function renderStoresToContainer(game, lang, container) {
+    const isEs = lang === 'es';
     const userCountry = getUserCountryCode();
     const regionInfo = LATAM_REGIONS[userCountry] || LATAM_REGIONS.US;
-    const appId = STEAM_APP_IDS[game.id];
+    const toolbar = document.getElementById('deals-toolbar');
 
-    const [steamData, deals, rates] = await Promise.all([
-        appId ? fetchSteamPrice(appId) : Promise.resolve(null),
-        fetchGameDeals(game.title),
-        regionInfo.currency !== 'USD' ? fetchUsdExchangeRates() : Promise.resolve(null)
-    ]);
+    let enriched = currentState.enrichedData[game.id] || game.rawg || null;
+    const releaseInfo = getGameReleaseStatus(game, enriched);
+    const platforms = getGamePlatforms(game, enriched);
 
-    const isConverted = regionInfo.currency !== 'USD' && Boolean(rates && rates[regionInfo.currency]);
+    // Fetch official RAWG store links on demand if not cached yet
+    let rawgStoreLinks = Array.isArray(enriched?.storeLinks) ? enriched.storeLinks : [];
+    const rawgLookupId = enriched?.id || game.rawgId;
+    if (rawgStoreLinks.length === 0 && rawgLookupId && typeof getGameStores === 'function') {
+        try {
+            const fetchedLinks = await getGameStores(rawgLookupId);
+            if (Array.isArray(fetchedLinks) && fetchedLinks.length > 0) {
+                rawgStoreLinks = fetchedLinks;
+                if (currentState.enrichedData[game.id]) {
+                    currentState.enrichedData[game.id].storeLinks = fetchedLinks;
+                    if (!currentState.enrichedData[game.id].steamAppId && typeof extractSteamAppIdFromStores === 'function') {
+                        currentState.enrichedData[game.id].steamAppId = extractSteamAppIdFromStores(fetchedLinks);
+                    }
+                    try {
+                        localStorage.setItem('gamewiki-enriched', JSON.stringify(currentState.enrichedData));
+                    } catch (_) {}
+                }
+                enriched = currentState.enrichedData[game.id] || enriched;
+            }
+        } catch (err) {
+            console.warn('On-demand RAWG store links fetch failed:', err);
+        }
+    }
 
-    let html = '<div class="store-grid" style="overflow-x: auto; flex-wrap: nowrap; padding-bottom: 10px;">';
+    const storeLinks = mergeGameStoreLinks(rawgStoreLinks, game.stores);
+    const officialWebsite = enriched?.website && /^https?:\/\//i.test(enriched.website) ? enriched.website : null;
 
-    if (steamData) {
-        const isDiscounted = steamData.discount_percent > 0;
-        const discount = isDiscounted ? `-${steamData.discount_percent}%` : '';
+    let html = '';
+
+    // 1. Confirmed Platforms strip (only real data)
+    if (platforms.length > 0) {
         html += `
-            <a href="https://store.steampowered.com/app/${appId}" target="_blank" rel="noopener noreferrer" class="store-card best-deal" style="border-color: #66c0f4; background: linear-gradient(135deg, rgba(102, 192, 244, 0.1) 0%, rgba(0,0,0,0) 100%); min-width: 170px;">
-                ${discount ? `<div class="store-discount-badge" style="background: #66c0f4;">${discount}</div>` : ''}
-                <div class="store-card-header">
-                    <img src="https://upload.wikimedia.org/wikipedia/commons/8/83/Steam_icon_logo.svg" class="store-logo" alt="Steam">
-                    <span class="store-name">Steam (${userCountry})</span>
+            <div class="deals-platforms-bar">
+                <span class="deals-platforms-label">${isEs ? 'Plataformas confirmadas:' : 'Confirmed platforms:'}</span>
+                <div class="infobox-platforms">
+                    ${platforms.map(p => `<span class="platform-pill">${escapeHtml(p)}</span>`).join('')}
                 </div>
-                <div class="store-price-container">
-                    <span class="store-current-price" style="color: #66c0f4;">${steamData.final_formatted}</span>
-                    ${isDiscounted ? `<span class="store-original-price">${steamData.initial_formatted}</span>` : ''}
-                </div>
-            </a>
+            </div>
         `;
     }
 
-    if (deals && deals.length > 0) {
-        deals.forEach((deal) => {
-            if (deal.name === 'Steam' && steamData) return;
-
-            const dealUsd = parseFloat(deal.price);
-            const retailUsd = parseFloat(deal.retailPrice);
-
-            let isBetterThanSteam = false;
-            if (steamData) {
-                const steamMajor = steamData.final / 100;
-                if (steamData.currency === 'USD') {
-                    isBetterThanSteam = dealUsd < steamMajor;
-                } else if (rates && rates[steamData.currency]) {
-                    isBetterThanSteam = (dealUsd * rates[steamData.currency]) < steamMajor;
-                }
-            }
-
-            const isBest = !steamData && deal === deals[0];
-            const discount = parseFloat(deal.savings) > 0 ? `-${deal.savings}%` : '';
-            const formattedPrice = formatDealPrice(deal.price, userCountry, rates);
-            const formattedRetail = formatDealPrice(deal.retailPrice, userCountry, rates);
-
-            html += `
-                <a href="https://www.cheapshark.com/redirect?dealID=${deal.dealID}" target="_blank" rel="noopener noreferrer" class="store-card ${(isBest || isBetterThanSteam) ? 'best-deal' : ''}" style="min-width: 170px;">
-                    ${discount ? `<div class="store-discount-badge">${discount}</div>` : ''}
-                    <div class="store-card-header">
-                        <img src="${deal.logo}" class="store-logo" alt="${escapeHtml(deal.name)}">
-                        <span class="store-name">${escapeHtml(deal.name)}</span>
-                    </div>
-                    <div class="store-price-container">
-                        <span class="store-current-price">${formattedPrice}${!isConverted ? ' <span style="font-size: 0.6em; color: var(--text-muted); font-weight: 400;">USD</span>' : ''}</span>
-                        ${retailUsd > dealUsd ? `<span class="store-original-price">${formattedRetail}</span>` : ''}
-                        ${isConverted ? `<span class="store-usd-ref">~$${dealUsd.toFixed(2)} USD</span>` : ''}
-                    </div>
-                </a>
-            `;
-        });
-    } else if (!steamData && game.stores) {
-        game.stores.forEach(store => {
-            html += `
-                <a href="${store.url}" target="_blank" rel="noopener noreferrer" class="store-card" style="min-width: 170px;">
+    // Helper for rendering official verified store cards
+    const renderOfficialStoreCards = (links, ctaText) => `
+        <div class="store-grid-wrap">
+            ${links.map(store => `
+                <a href="${escapeHtml(store.url)}" target="_blank" rel="noopener noreferrer" class="store-card official-store-card store-${escapeHtml(store.brand || 'web')}">
                     <div class="store-card-header">
                         <span class="store-name">${escapeHtml(store.name)}</span>
                     </div>
                     <div class="store-price-container">
-                        <span class="store-current-price" style="font-size: 0.8rem; opacity: 0.7;">${lang === 'es' ? 'Ir a tienda' : 'Go to store'}</span>
+                        <span class="store-link-cta">${escapeHtml(ctaText)} ↗</span>
                     </div>
                 </a>
-            `;
-        });
-    } else if (!steamData && (!deals || deals.length === 0)) {
-        html = `<div style="padding: 2rem; text-align: center; color: var(--text-muted);">${lang === 'es' ? 'No se encontraron ofertas activas en este momento.' : 'No active deals found at this time.'}</div>`;
+            `).join('')}
+        </div>
+    `;
+
+    // 2. Unreleased / TBA branch — NEVER query CheapShark or Steam prices
+    if (releaseInfo.status === 'upcoming' || releaseInfo.status === 'tba') {
+        if (toolbar) toolbar.classList.add('hidden');
+        const dateMsg = releaseInfo.status === 'upcoming'
+            ? (isEs
+                ? `Este juego aún no se ha lanzado (fecha prevista: <strong>${escapeHtml(releaseInfo.date || releaseInfo.year)}</strong>). Aún no existen ofertas ni precios en vivo.`
+                : `This game has not been released yet (scheduled: <strong>${escapeHtml(releaseInfo.date || releaseInfo.year)}</strong>). Live deals and prices are not available yet.`)
+            : (isEs
+                ? 'Este juego aún no tiene una fecha de lanzamiento confirmada (TBA). Aún no existen ofertas ni precios en vivo.'
+                : 'This game does not have a confirmed release date yet (TBA). Live deals and prices are not available yet.');
+
+        html += `<div class="availability-notice upcoming">${dateMsg}</div>`;
+
+        if (storeLinks.length > 0) {
+            html += `<h3 class="store-section-label">${isEs ? 'Enlaces oficiales registrados' : 'Registered official pages'}</h3>`;
+            html += renderOfficialStoreCards(storeLinks, isEs ? 'Ver ficha oficial' : 'View official page');
+        } else if (officialWebsite) {
+            html += `<h3 class="store-section-label">${isEs ? 'Sitio oficial' : 'Official website'}</h3>`;
+            html += renderOfficialStoreCards(
+                [{ name: isEs ? 'Sitio web oficial' : 'Official Website', url: officialWebsite, brand: 'web' }],
+                isEs ? 'Abrir sitio oficial' : 'Open official site'
+            );
+        } else {
+            html += `<div class="availability-notice console-note">${isEs ? 'No hay páginas de tienda registradas oficialmente en RAWG todavía.' : 'No official store pages are registered on RAWG yet.'}</div>`;
+        }
+
         container.innerHTML = html;
         return;
     }
 
-    html += '</div>';
+    // 3. Released branch — strict PC lookup only when PC is confirmed/unknown
+    const appId = resolveSteamAppId(game, enriched, storeLinks);
+    const pcAvailable = isGameAvailableOnPC(game, enriched, storeLinks);
 
-    if (steamData || (deals && deals.length > 0)) {
+    const [steamData, deals, rates] = await Promise.all([
+        appId ? fetchSteamPrice(appId) : Promise.resolve(null),
+        pcAvailable !== false ? fetchGameDeals(game.title, appId) : Promise.resolve(null),
+        regionInfo.currency !== 'USD' ? fetchUsdExchangeRates() : Promise.resolve(null)
+    ]);
+
+    const hasLivePcDeals = Boolean(steamData || (deals && deals.length > 0));
+    if (toolbar) toolbar.classList.toggle('hidden', !hasLivePcDeals);
+
+    const isConverted = regionInfo.currency !== 'USD' && Boolean(rates && rates[regionInfo.currency]);
+    const liveStoreNames = new Set();
+
+    if (hasLivePcDeals) {
+        html += `<h3 class="store-section-label">${isEs ? 'Precios en vivo (PC)' : 'Live prices (PC)'}</h3>`;
+        html += '<div class="store-grid-wrap">';
+
+        if (steamData && appId) {
+            liveStoreNames.add('steam');
+            const isDiscounted = steamData.discount_percent > 0;
+            const discount = isDiscounted ? `-${steamData.discount_percent}%` : '';
+            html += `
+                <a href="https://store.steampowered.com/app/${encodeURIComponent(appId)}" target="_blank" rel="noopener noreferrer" class="store-card best-deal store-steam">
+                    ${discount ? `<div class="store-discount-badge" style="background: #66c0f4;">${discount}</div>` : ''}
+                    <div class="store-card-header">
+                        <img src="https://upload.wikimedia.org/wikipedia/commons/8/83/Steam_icon_logo.svg" class="store-logo" alt="Steam">
+                        <span class="store-name">Steam (${escapeHtml(userCountry)})</span>
+                    </div>
+                    <div class="store-price-container">
+                        <span class="store-current-price" style="color: #66c0f4;">${escapeHtml(steamData.final_formatted)}</span>
+                        ${isDiscounted ? `<span class="store-original-price">${escapeHtml(steamData.initial_formatted)}</span>` : ''}
+                    </div>
+                </a>
+            `;
+        }
+
+        if (deals && deals.length > 0) {
+            deals.forEach((deal) => {
+                if (deal.name === 'Steam' && steamData) return;
+                liveStoreNames.add(deal.name.toLowerCase());
+
+                const dealUsd = parseFloat(deal.price);
+                const retailUsd = parseFloat(deal.retailPrice);
+
+                let isBetterThanSteam = false;
+                if (steamData) {
+                    const steamMajor = steamData.final / 100;
+                    if (steamData.currency === 'USD') {
+                        isBetterThanSteam = dealUsd < steamMajor;
+                    } else if (rates && rates[steamData.currency]) {
+                        isBetterThanSteam = (dealUsd * rates[steamData.currency]) < steamMajor;
+                    }
+                }
+
+                const isBest = !steamData && deal === deals[0];
+                const discount = parseFloat(deal.savings) > 0 ? `-${deal.savings}%` : '';
+                const formattedPrice = formatDealPrice(deal.price, userCountry, rates);
+                const formattedRetail = formatDealPrice(deal.retailPrice, userCountry, rates);
+
+                html += `
+                    <a href="https://www.cheapshark.com/redirect?dealID=${encodeURIComponent(deal.dealID)}" target="_blank" rel="noopener noreferrer" class="store-card ${(isBest || isBetterThanSteam) ? 'best-deal' : ''}">
+                        ${discount ? `<div class="store-discount-badge">${discount}</div>` : ''}
+                        <div class="store-card-header">
+                            <img src="${escapeHtml(deal.logo)}" class="store-logo" alt="${escapeHtml(deal.name)}">
+                            <span class="store-name">${escapeHtml(deal.name)}</span>
+                        </div>
+                        <div class="store-price-container">
+                            <span class="store-current-price">${escapeHtml(formattedPrice)}${!isConverted ? ' <span style="font-size: 0.6em; color: var(--text-muted); font-weight: 400;">USD</span>' : ''}</span>
+                            ${retailUsd > dealUsd ? `<span class="store-original-price">${escapeHtml(formattedRetail)}</span>` : ''}
+                            ${isConverted ? `<span class="store-usd-ref">~$${dealUsd.toFixed(2)} USD</span>` : ''}
+                        </div>
+                    </a>
+                `;
+            });
+        }
+
+        html += '</div>';
+    }
+
+    // Filter out official links whose store already appeared with a live price card
+    const remainingOfficialStores = storeLinks.filter(s => {
+        const lower = s.name.toLowerCase();
+        if (lower.includes('steam') && liveStoreNames.has('steam')) return false;
+        if (lower.includes('epic') && liveStoreNames.has('epic games')) return false;
+        if (lower.includes('gog') && liveStoreNames.has('gog')) return false;
+        return true;
+    });
+
+    if (!hasLivePcDeals && pcAvailable === false) {
+        html += `<div class="availability-notice console-note">${isEs
+            ? 'Disponible en consolas/móvil. Los precios en vivo solo están disponibles para tiendas de PC.'
+            : 'Available on console/mobile. Live prices are only available for PC stores.'
+        }</div>`;
+    }
+
+    if (remainingOfficialStores.length > 0) {
+        html += `<h3 class="store-section-label">${isEs ? 'Tiendas oficiales verificadas' : 'Verified official stores'}</h3>`;
+        html += renderOfficialStoreCards(remainingOfficialStores, isEs ? 'Ver en tienda oficial' : 'Open official store');
+    } else if (!hasLivePcDeals && officialWebsite) {
+        html += `<h3 class="store-section-label">${isEs ? 'Sitio oficial' : 'Official website'}</h3>`;
+        html += renderOfficialStoreCards(
+            [{ name: isEs ? 'Sitio web oficial' : 'Official Website', url: officialWebsite, brand: 'web' }],
+            isEs ? 'Abrir sitio oficial' : 'Open official site'
+        );
+    }
+
+    if (!hasLivePcDeals && remainingOfficialStores.length === 0) {
+        html += `<div style="padding: 1.25rem; text-align: center; color: var(--text-muted);">${isEs
+            ? 'No se encontraron ofertas ni enlaces de tienda verificados en este momento.'
+            : 'No verified deals or official store links found at this time.'
+        }</div>`;
+    }
+
+    if (hasLivePcDeals || remainingOfficialStores.length > 0) {
         html += `
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 15px; border-top: 1px solid var(--border); padding-top: 10px;">
                 <span style="font-size: 0.75rem; color: var(--text-muted);">
-                    ${isConverted
-                        ? (lang === 'es' ? `* Otras tiendas convertidas de USD a ${regionInfo.currency} (aprox.)` : `* Other stores converted from USD to ${regionInfo.currency} (approx.)`)
+                    ${(hasLivePcDeals && isConverted)
+                        ? (isEs ? `* Otras tiendas convertidas de USD a ${regionInfo.currency} (aprox.)` : `* Other stores converted from USD to ${regionInfo.currency} (approx.)`)
                         : ''}
                 </span>
-                <span style="font-size: 0.8rem; color: var(--text-muted);">Powered by CheapShark & Steam</span>
+                <span style="font-size: 0.8rem; color: var(--text-muted);">${hasLivePcDeals ? 'Powered by CheapShark, Steam & RAWG' : 'Powered by RAWG'}</span>
             </div>
         `;
     }
@@ -4380,8 +4732,8 @@ async function renderStoresToContainer(game, lang, container) {
 // --- Initialization ---
 
 function init() {
-    // One-time auto-heal for stale pre-scoring enriched cache entries
-    const ENRICHED_VERSION = '2';
+    // One-time auto-heal for stale cached entries lacking released/tba/storeLinks
+    const ENRICHED_VERSION = '3';
     if (localStorage.getItem('gamewiki-enriched-version') !== ENRICHED_VERSION) {
         localStorage.removeItem('gamewiki-enriched');
         localStorage.removeItem('gamewiki_rawg_cache');
@@ -4597,10 +4949,21 @@ window.enrichSingleGame = async function (gameId) {
 
         console.log(`🔍 Enriching: ${game.title}...`);
         const steamId = STEAM_APP_IDS[gameId];
-        const [enriched, steamReqs] = await Promise.all([
+        const [enriched, initialSteamReqs] = await Promise.all([
             enrichGameData(game),
             steamId ? fetchSteamRequirements(steamId) : Promise.resolve(null)
         ]);
+
+        let steamReqs = initialSteamReqs;
+        if (!steamReqs && enriched?.rawg?.steamAppId) {
+            const releaseInfo = getGameReleaseStatus(game, enriched.rawg);
+            const hasRawgPcReqs = Array.isArray(enriched.rawg.platforms) && enriched.rawg.platforms.some(
+                p => /\bpc\b/i.test(p?.name || '') && (p?.requirements?.minimum || p?.requirements?.recommended)
+            );
+            if (releaseInfo.status === 'released' && !hasRawgPcReqs) {
+                steamReqs = await fetchSteamRequirements(enriched.rawg.steamAppId);
+            }
+        }
 
         if (steamReqs) {
             console.log('✅ Steam requirements found!');

@@ -482,6 +482,73 @@ async function getGameDLC(gameId) {
     return data?.results || [];
 }
 
+// Canonical RAWG store catalog (store_id -> metadata)
+const RAWG_STORE_CATALOG = {
+    1: { name: 'Steam', slug: 'steam', category: 'pc', brand: 'steam' },
+    2: { name: 'Xbox Store', slug: 'xbox-store', category: 'console', brand: 'xbox' },
+    3: { name: 'PlayStation Store', slug: 'playstation-store', category: 'console', brand: 'ps' },
+    4: { name: 'App Store', slug: 'apple-appstore', category: 'mobile', brand: 'mobile' },
+    5: { name: 'GOG', slug: 'gog', category: 'pc', brand: 'pc' },
+    6: { name: 'Nintendo Store', slug: 'nintendo', category: 'console', brand: 'nintendo' },
+    7: { name: 'Xbox 360 Store', slug: 'xbox360', category: 'console', brand: 'xbox' },
+    8: { name: 'Google Play', slug: 'google-play', category: 'mobile', brand: 'mobile' },
+    9: { name: 'itch.io', slug: 'itch', category: 'pc', brand: 'pc' },
+    11: { name: 'Epic Games', slug: 'epic-games', category: 'pc', brand: 'pc' }
+};
+
+function isValidHttpUrl(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+/**
+ * Extract Steam App ID from RAWG store links array
+ * @param {Array} storeLinks
+ * @returns {string|null}
+ */
+function extractSteamAppIdFromStores(storeLinks) {
+    if (!Array.isArray(storeLinks)) return null;
+    for (const store of storeLinks) {
+        if (!store || typeof store.url !== 'string') continue;
+        const match = store.url.match(/store\.steampowered\.com\/app\/(\d+)/i);
+        if (match && match[1]) return match[1];
+    }
+    return null;
+}
+
+window.extractSteamAppIdFromStores = extractSteamAppIdFromStores;
+
+/**
+ * Get official verified store links for a game from RAWG
+ * @param {number|string} gameId - RAWG game ID or slug
+ * @returns {Promise<Array>} Array of { storeId, name, slug, category, brand, url }
+ */
+async function getGameStores(gameId) {
+    if (!gameId) return [];
+    const data = await rawgRequest(`/games/${gameId}/stores`, {}, true);
+    const results = data?.results || [];
+    const seenUrls = new Set();
+
+    return results
+        .map(entry => {
+            const storeId = Number(entry?.store_id);
+            const meta = RAWG_STORE_CATALOG[storeId];
+            const url = typeof entry?.url === 'string' ? entry.url.trim() : '';
+            if (!meta || !isValidHttpUrl(url) || seenUrls.has(url)) return null;
+            seenUrls.add(url);
+            return {
+                storeId,
+                name: meta.name,
+                slug: meta.slug,
+                category: meta.category,
+                brand: meta.brand,
+                url
+            };
+        })
+        .filter(Boolean);
+}
+
+window.getGameStores = getGameStores;
+
 /**
  * Get achievements for a game
  * @param {number} gameId - RAWG game ID
@@ -517,12 +584,17 @@ async function enrichGameData(game) {
             slug = rawgGame.slug;
         }
 
-        // Fetch full details and screenshots in parallel (same API calls, half the wait)
-        const [details, screenshots] = await Promise.all([
+        // Fetch full details, screenshots, and official store links in parallel
+        const [details, screenshots, storeLinksRaw] = await Promise.all([
             getGameDetails(rawgId),
-            getGameScreenshots(rawgId, 6)
+            getGameScreenshots(rawgId, 6),
+            getGameStores(rawgId)
         ]);
         if (!details) return game;
+
+        // Build verified storeLinks (only entries with real URLs from RAWG)
+        const storeLinks = Array.isArray(storeLinksRaw) ? [...storeLinksRaw] : [];
+        const steamAppId = extractSteamAppIdFromStores(storeLinks);
 
         // Create enriched game object (always persist numeric details.id for downstream endpoints)
         const resolvedId = details.id || rawgId;
@@ -531,6 +603,8 @@ async function enrichGameData(game) {
             rawg: {
                 id: resolvedId,
                 slug: details?.slug || slug,
+                released: details?.released || null,
+                tba: Boolean(details?.tba),
                 rating: details?.rating,
                 ratingsCount: details?.ratings_count,
                 metacritic: details?.metacritic,
@@ -546,6 +620,8 @@ async function enrichGameData(game) {
                     requirements: p.requirements || null
                 })) || [],
                 stores: details.stores?.map(s => s.store.name) || [],
+                storeLinks,
+                steamAppId,
                 tags: details.tags?.slice(0, 5).map(t => t.name) || [],
                 website: details?.website,
                 reddit: details?.reddit_url,

@@ -27,7 +27,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Montserrat:wght@700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="src/styles.css?v=2.5">
+    <link rel="stylesheet" href="src/styles.css?v=2.8">
 </head>
 
 <body>
@@ -46,6 +46,7 @@
                             fill="currentColor" />
                     </svg>
                     <input type="text" id="game-search" placeholder="Busca un juego..." autocomplete="off">
+                    <kbd class="search-kbd-hint" aria-hidden="true">/</kbd>
                     <button id="clear-search-btn" class="filters-toggle-btn" style="display: none;"
                         title="Clear Search">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
@@ -101,7 +102,7 @@
                             fill="currentColor" />
                     </svg>
                 </button>
-                <button id="lang-toggle" class="lang-btn desktop-only-action">
+                <button id="lang-toggle" class="lang-btn" type="button" title="Cambiar idioma">
                     <span id="lang-text">EN</span>
                 </button>
                 <button id="achievements-btn" class="kbd-btn desktop-only-action" title="Achievements">
@@ -169,7 +170,6 @@
         <div id="wiki-container" class="wiki-container hidden">
             <aside class="wiki-sidebar" id="wiki-sidebar"></aside>
             <article class="wiki-article" id="wiki-article"></article>
-            <aside class="wiki-appearance-sidebar" id="wiki-appearance-sidebar"></aside>
         </div>
 
         <section id="daily-spotlight" class="daily-spotlight container hidden">
@@ -279,7 +279,7 @@
     <!-- Deals Modal -->
     <div id="deals-modal" class="modal hidden">
         <div class="modal-content">
-            <span class="close-modal">&times;</span>
+            <button type="button" class="close-modal" aria-label="Cerrar">&times;</button>
             <h2 id="modal-title">Ofertas Disponibles</h2>
             <div id="modal-stores" class="modal-body">
                 <!-- content injected via JS -->
@@ -290,7 +290,7 @@
     <!-- Video Modal for Trailers -->
     <div id="video-modal" class="modal hidden">
         <div class="modal-content video-modal-content">
-            <span class="close-modal">&times;</span>
+            <button type="button" class="close-modal" aria-label="Cerrar">&times;</button>
             <div id="video-player-container">
                 <!-- Video iframe will be injected here -->
             </div>
@@ -300,11 +300,11 @@
     <!-- Keyboard Shortcuts Modal -->
     <div id="kbd-modal" class="modal hidden">
         <div class="modal-content">
-            <span class="close-modal">&times;</span>
+            <button type="button" class="close-modal" aria-label="Cerrar">&times;</button>
             <h2 id="kbd-modal-title">Atajos de Teclado</h2>
             <div class="kbd-modal-grid">
                 <div class="kbd-item">
-                    <kbd>/</kbd>
+                    <kbd>/</kbd> <span style="opacity:0.6; font-size:0.8rem;">o</span> <kbd>Ctrl</kbd>+<kbd>K</kbd>
                     <span class="kbd-desc" data-key="kbdSearch">Buscar juegos</span>
                 </div>
                 <div class="kbd-item">
@@ -435,11 +435,11 @@
         <img class="lightbox-img" src="" alt="Full size screenshot">
     </div>
 
-    <script src="src/data.js?v=2.5"></script>
-    <script src="src/rawg-api.js?v=2.5"></script>
-    <script src="src/search-functions.js?v=2.5"></script>
-    <script src="src/achievements.js?v=2.5"></script>
-    <script src="src/main.js?v=2.5"></script>
+    <script src="src/data.js?v=2.8"></script>
+    <script src="src/rawg-api.js?v=2.8"></script>
+    <script src="src/search-functions.js?v=2.8"></script>
+    <script src="src/achievements.js?v=2.8"></script>
+    <script src="src/main.js?v=2.8"></script>
 </body>
 
 </html>
