@@ -1,16 +1,17 @@
-const CACHE_NAME = 'gamewiki-v3';
+const CACHE_NAME = 'gamewiki-v5';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
-    './src/main.js',
-    './src/styles.css',
-    './src/data.js',
-    './src/rawg-api.js',
-    './src/search-functions.js',
-    './src/achievements.js',
+    './manifest.json',
+    './src/main.js?v=2.5',
+    './src/styles.css?v=2.5',
+    './src/data.js?v=2.5',
+    './src/rawg-api.js?v=2.5',
+    './src/search-functions.js?v=2.5',
+    './src/achievements.js?v=2.5',
     './public/logo.png',
-    './public/hero-bg.png',
-    'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@800&display=swap'
+    './public/icons/icon-192.png',
+    './public/icons/icon-512.png'
 ];
 
 // Install Event
@@ -37,45 +38,59 @@ self.addEventListener('activate', event => {
                     }
                 })
             );
-        })
+        }).then(() => self.clients.claim())
     );
-    return self.clients.claim();
 });
 
-// Fetch Event: Stale-While-Revalidate
+// Fetch Event
 self.addEventListener('fetch', event => {
-    // Solo cachear peticiones GET
-    if (event.request.method !== 'GET') return;
+    const req = event.request;
+    if (req.method !== 'GET') return;
 
-    // No cachear peticiones a la API directamente ni proxies serverless
+    const url = new URL(req.url);
+    if (!url.protocol.startsWith('http')) return;
+    if (url.origin !== self.location.origin) return;
+
+    // Never cache API proxies or serverless endpoints
     if (
-        event.request.url.includes('api.rawg.io') ||
-        event.request.url.includes('cheapshark.com') ||
-        event.request.url.includes('/.netlify/functions/') ||
-        event.request.url.includes('/api/') ||
-        event.request.url.includes('wikipedia.org') ||
-        event.request.url.includes('open.er-api.com')
+        url.pathname.includes('/.netlify/functions/') ||
+        url.pathname.includes('/api/') ||
+        req.url.includes('api.rawg.io') ||
+        req.url.includes('cheapshark.com') ||
+        req.url.includes('wikipedia.org') ||
+        req.url.includes('open.er-api.com') ||
+        req.url.includes('allorigins.win')
     ) {
         return;
     }
 
-    event.respondWith(
-        caches.open(CACHE_NAME).then(cache => {
-            return cache.match(event.request).then(cachedResponse => {
-                const fetchPromise = fetch(event.request).then(networkResponse => {
-                    // Update cache with fresh version
-                    if (event.request.url.startsWith('http')) {
-                        cache.put(event.request, networkResponse.clone());
+    // Navigation requests: network-first with offline fallback to index.html
+    if (req.mode === 'navigate') {
+        event.respondWith(
+            fetch(req)
+                .then(networkResponse => {
+                    if (networkResponse && networkResponse.ok) {
+                        const copy = networkResponse.clone();
+                        caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
                     }
                     return networkResponse;
-                }).catch(() => {
-                    // Fallback to index.html for navigation requests when offline
-                    if (event.request.mode === 'navigate') {
-                        return caches.match('./index.html');
-                    }
-                });
+                })
+                .catch(() => caches.match('./index.html'))
+        );
+        return;
+    }
 
-                // Return cached version immediately if available, otherwise wait for network
+    // Same-origin static assets: stale-while-revalidate
+    event.respondWith(
+        caches.open(CACHE_NAME).then(cache => {
+            return cache.match(req).then(cachedResponse => {
+                const fetchPromise = fetch(req).then(networkResponse => {
+                    if (networkResponse && networkResponse.ok) {
+                        cache.put(req, networkResponse.clone());
+                    }
+                    return networkResponse;
+                }).catch(() => cachedResponse);
+
                 return cachedResponse || fetchPromise;
             });
         })

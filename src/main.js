@@ -187,7 +187,35 @@ const UI_TEXT = {
         changeCover: "Cambiar Portada",
         stats: "Estadísticas",
         joined: "Se unió el",
-        noActivity: "Sin actividad reciente"
+        noActivity: "Sin actividad reciente",
+        settings: "Ajustes",
+        navHome: "Inicio",
+        navFavorites: "Favoritos",
+        navAchievements: "Logros",
+        navProfile: "Perfil",
+        navSettings: "Ajustes",
+        theme: "Tema",
+        lightTheme: "Claro",
+        darkTheme: "Oscuro",
+        language: "Idioma",
+        regionCurrency: "Región y Moneda",
+        appInstallSection: "Aplicación móvil (PWA)",
+        installApp: "Instalar App",
+        installAppShort: "Instalar",
+        appInstalled: "GameWiki ya está instalada en este dispositivo.",
+        pwaReadyDesc: "Instálala en tu pantalla de inicio para abrirla como app nativa.",
+        pwaIosDesc: "En Safari puedes añadir GameWiki a tu pantalla de inicio.",
+        pwaGenericDesc: "Abre el menú de tu navegador y toca «Instalar app» o «Añadir a pantalla de inicio».",
+        iosStep1: "Toca el botón <strong>Compartir</strong> en la barra de Safari.",
+        iosStep2: "Selecciona <strong>Añadir a pantalla de inicio</strong>.",
+        iosStep3: "Pulsa <strong>Añadir</strong> en la esquina superior derecha.",
+        dataBackup: "Datos y Respaldo",
+        clearSearchHistory: "Limpiar Historial",
+        clearCache: "Limpiar Caché",
+        cacheCleared: "Caché local limpiada",
+        historyCleared: "Historial de búsqueda borrado",
+        installBannerTitle: "Instala GameWiki",
+        installBannerDesc: "Acceso rápido y modo app en tu teléfono"
     },
     en: {
         heroTitle: "Explore Gaming History",
@@ -257,7 +285,35 @@ const UI_TEXT = {
         changeCover: "Change Cover",
         stats: "Stats",
         joined: "Joined on",
-        noActivity: "No recent activity"
+        noActivity: "No recent activity",
+        settings: "Settings",
+        navHome: "Home",
+        navFavorites: "Favorites",
+        navAchievements: "Trophies",
+        navProfile: "Profile",
+        navSettings: "Settings",
+        theme: "Theme",
+        lightTheme: "Light",
+        darkTheme: "Dark",
+        language: "Language",
+        regionCurrency: "Region & Currency",
+        appInstallSection: "Mobile App (PWA)",
+        installApp: "Install App",
+        installAppShort: "Install",
+        appInstalled: "GameWiki is already installed on this device.",
+        pwaReadyDesc: "Install it on your home screen for a fast app-like experience.",
+        pwaIosDesc: "In Safari, you can add GameWiki to your home screen.",
+        pwaGenericDesc: "Open your browser menu and tap “Install app” or “Add to Home Screen”.",
+        iosStep1: "Tap the <strong>Share</strong> button in Safari's toolbar.",
+        iosStep2: "Select <strong>Add to Home Screen</strong>.",
+        iosStep3: "Tap <strong>Add</strong> in the top-right corner.",
+        dataBackup: "Data & Backup",
+        clearSearchHistory: "Clear History",
+        clearCache: "Clear Cache",
+        cacheCleared: "Local cache cleared",
+        historyCleared: "Search history cleared",
+        installBannerTitle: "Install GameWiki",
+        installBannerDesc: "Fast access & app mode on your phone"
     }
 };
 
@@ -289,7 +345,13 @@ const el = {
     achievementsBtn: document.getElementById('achievements-btn'),
     achievementsModal: document.getElementById('achievements-modal'),
     profileBtn: document.getElementById('profile-btn'),
-    profileContainer: document.getElementById('profile-container')
+    profileContainer: document.getElementById('profile-container'),
+    settingsBtn: document.getElementById('settings-btn'),
+    settingsModal: document.getElementById('settings-modal'),
+    installPwaBtn: document.getElementById('install-pwa-btn'),
+    mobileBottomNav: document.getElementById('mobile-bottom-nav'),
+    mobileFavoritesCount: document.getElementById('mobile-favorites-count'),
+    pwaInstallBanner: document.getElementById('pwa-install-banner')
 };
 
 // --- Initialization (moved to end of file) ---
@@ -697,16 +759,96 @@ function importFavorites() {
     input.click();
 }
 
+function updateThemeColorMeta(theme) {
+    const meta = document.getElementById('theme-color-meta');
+    if (meta) {
+        meta.setAttribute('content', theme === 'dark' ? '#030712' : '#ffffff');
+    }
+}
+
+function setTheme(newTheme) {
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('gamewiki-theme', newTheme);
+    currentState.theme = newTheme;
+    updateThemeIcon();
+    updateThemeColorMeta(newTheme);
+    syncSettingsUI();
+}
+
+function setLanguage(newLang) {
+    if (newLang !== 'es' && newLang !== 'en') return;
+    if (currentState.lang === newLang) return;
+    const currentScroll = window.scrollY;
+    currentState.lang = newLang;
+    localStorage.setItem('gamewiki-lang', currentState.lang);
+    updateUILabels();
+    if (typeof trackLangSwap === 'function') trackLangSwap();
+
+    if (currentState.view === 'home') {
+        currentState.homeScrollY = currentScroll;
+        renderHome(currentState.currentGenre, true);
+    } else if (currentState.view === 'favorites') {
+        renderFavorites(currentState.activeFavoritesCollection || 'favorites', true);
+        window.scrollTo(0, currentScroll);
+    } else if (currentState.view === 'profile') {
+        renderProfile(true);
+        window.scrollTo(0, currentScroll);
+    } else {
+        renderWiki(true);
+        window.scrollTo(0, currentScroll);
+    }
+    syncSettingsUI();
+}
+
+function setTextSize(size) {
+    if (!['small', 'standard', 'large'].includes(size)) return;
+    currentState.textSize = size;
+    localStorage.setItem('gamewiki-text-size', size);
+    applyWikiAppearance();
+    document.querySelectorAll('input[name="text-size"]').forEach(r => {
+        r.checked = r.value === size;
+    });
+    syncSettingsUI();
+}
+
+function setContentWidth(width) {
+    if (!['standard', 'wide'].includes(width)) return;
+    currentState.contentWidth = width;
+    localStorage.setItem('gamewiki-content-width', width);
+    applyWikiAppearance();
+    document.querySelectorAll('input[name="content-width"]').forEach(r => {
+        r.checked = r.value === width;
+    });
+    syncSettingsUI();
+}
+
+function updateMobileBottomNav(activeKey) {
+    if (!el.mobileBottomNav) return;
+    el.mobileBottomNav.querySelectorAll('.mobile-nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === activeKey);
+    });
+}
+
+function closeWikiSidebarIfOpen() {
+    if (el.wikiSidebar && el.wikiSidebar.classList.contains('mobile-active')) {
+        el.wikiSidebar.classList.remove('mobile-active');
+    }
+    const overlay = document.getElementById('sidebar-overlay');
+    if (overlay) overlay.style.display = 'none';
+    document.body.style.overflow = '';
+}
+
 function updateFavoritesCount() {
     const totalFavorites = Object.values(currentState.favorites).reduce((sum, arr) => sum + arr.length, 0);
     const countElement = document.getElementById('favorites-count');
     if (countElement) {
         countElement.textContent = totalFavorites;
-        if (totalFavorites > 0) {
-            countElement.classList.add('has-favorites');
-        } else {
-            countElement.classList.remove('has-favorites');
-        }
+        countElement.classList.toggle('has-favorites', totalFavorites > 0);
+    }
+    const mobileCount = el.mobileFavoritesCount || document.getElementById('mobile-favorites-count');
+    if (mobileCount) {
+        mobileCount.textContent = totalFavorites;
+        mobileCount.classList.toggle('has-favorites', totalFavorites > 0);
     }
 }
 
@@ -788,6 +930,58 @@ function updateUILabels() {
     if (filtersToggleBtn) filtersToggleBtn.title = t.filters;
     const backToTopBtn = document.getElementById('back-to-top-btn');
     if (backToTopBtn) backToTopBtn.title = currentState.lang === 'es' ? 'Volver arriba' : 'Back to top';
+
+    // Settings & Mobile Nav labels
+    if (el.settingsBtn) {
+        el.settingsBtn.title = t.settings;
+        el.settingsBtn.setAttribute('aria-label', t.settings);
+    }
+    if (el.installPwaBtn) el.installPwaBtn.title = t.installApp;
+    const installBtnText = document.getElementById('install-pwa-btn-text');
+    if (installBtnText) installBtnText.textContent = t.installAppShort;
+
+    document.querySelectorAll('[data-i18n]').forEach(node => {
+        const key = node.getAttribute('data-i18n');
+        if (t[key]) node.textContent = t[key];
+    });
+
+    const setElText = (id, text) => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = text;
+    };
+    const setElHtml = (id, html) => {
+        const node = document.getElementById(id);
+        if (node) node.innerHTML = html;
+    };
+
+    setElText('settings-modal-title', t.settings);
+    setElText('settings-appearance-title', t.appearance);
+    setElText('settings-theme-label', t.theme);
+    setElText('settings-theme-light', t.lightTheme);
+    setElText('settings-theme-dark', t.darkTheme);
+    setElText('settings-lang-label', t.language);
+    setElText('settings-text-label', t.text);
+    setElText('settings-text-small', t.small);
+    setElText('settings-text-standard', t.standard);
+    setElText('settings-text-large', t.large);
+    setElText('settings-width-label', t.width);
+    setElText('settings-width-standard', t.standard);
+    setElText('settings-width-wide', t.wide);
+    setElText('settings-region-title', t.regionCurrency);
+    setElText('settings-pwa-title', t.appInstallSection);
+    setElText('settings-data-title', t.dataBackup);
+    setElText('settings-export-btn', t.exportFavorites);
+    setElText('settings-import-btn', t.importFavorites);
+    setElText('settings-clear-history-btn', t.clearSearchHistory);
+    setElText('settings-clear-cache-btn', t.clearCache);
+    setElHtml('ios-step-1', t.iosStep1);
+    setElHtml('ios-step-2', t.iosStep2);
+    setElHtml('ios-step-3', t.iosStep3);
+    setElText('pwa-banner-title', t.installBannerTitle);
+    setElText('pwa-banner-desc', t.installBannerDesc);
+    setElText('pwa-banner-install-btn', t.installAppShort);
+
+    updatePwaInstallUI();
 }
 
 const GAME_QUOTES = [
@@ -1034,6 +1228,8 @@ function renderDailySpotlight(activeGenre) {
 }
 
 function renderHome(filterGenre = undefined, isFromPopState = false, isSilentUpdate = false) {
+    closeWikiSidebarIfOpen();
+    updateMobileBottomNav('home');
     // If it's a silent update, we don't change the view state or push history
     if (!isSilentUpdate) {
         currentState.view = 'home';
@@ -1077,13 +1273,18 @@ function renderHome(filterGenre = undefined, isFromPopState = false, isSilentUpd
         el.loadMoreTrigger.style.display = canLoadMore ? 'flex' : 'none';
     }
 
-    // Animation
+    // Animation (opacity only, cleared after transition so fixed descendants are never trapped)
+    el.appContent.style.transform = '';
     el.appContent.style.opacity = '0';
-    el.appContent.style.transform = 'translateY(10px)';
     void el.appContent.offsetWidth;
-    el.appContent.style.transition = 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
+    el.appContent.style.transition = 'opacity 0.3s ease';
     el.appContent.style.opacity = '1';
-    el.appContent.style.transform = 'translateY(0)';
+    setTimeout(() => {
+        if (el.appContent) {
+            el.appContent.style.opacity = '';
+            el.appContent.style.transition = '';
+        }
+    }, 350);
 
     document.title = activeGenre ? `Juegos de ${activeGenre} - GameWiki` : 'GameWiki - Tu Enciclopedia de Videojuegos';
     if (!isFromPopState && !activeGenre && !isSilentUpdate) window.scrollTo(0, 0);
@@ -1513,6 +1714,8 @@ async function loadMoreGames() {
 }
 
 function renderFavorites(activeCollection = 'favorites', isFromPopState = false) {
+    closeWikiSidebarIfOpen();
+    updateMobileBottomNav('favorites');
     currentState.view = 'favorites';
     currentState.activeFavoritesCollection = activeCollection;
     document.title = `${UI_TEXT[currentState.lang].myFavorites} - GameWiki`;
@@ -1625,6 +1828,8 @@ function getGamerRank(wikisViewed, unlockedCount, lang) {
 }
 
 function renderProfile(isFromPopState = false, activeTab = null) {
+    closeWikiSidebarIfOpen();
+    updateMobileBottomNav('profile');
     currentState.view = 'profile';
     const currentTab = activeTab || currentState.activeProfileTab || 'favorites';
     currentState.activeProfileTab = currentTab;
@@ -1998,13 +2203,21 @@ function renderWiki(isSilentUpdate = false) {
     if (el.profileContainer) el.profileContainer.classList.add('hidden');
     if (el.loadMoreTrigger) el.loadMoreTrigger.style.display = 'none';
 
-    // Animation
+    closeWikiSidebarIfOpen();
+    updateMobileBottomNav('');
+
+    // Animation (opacity only, cleared after transition so fixed sidebar is never trapped)
+    el.wikiContainer.style.transform = '';
     el.wikiContainer.style.opacity = '0';
-    el.wikiContainer.style.transform = 'translateY(10px)';
     void el.wikiContainer.offsetWidth;
-    el.wikiContainer.style.transition = 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
+    el.wikiContainer.style.transition = 'opacity 0.3s ease';
     el.wikiContainer.style.opacity = '1';
-    el.wikiContainer.style.transform = 'translateY(0)';
+    setTimeout(() => {
+        if (el.wikiContainer) {
+            el.wikiContainer.style.opacity = '';
+            el.wikiContainer.style.transition = '';
+        }
+    }, 350);
 
     // Reset mobile sidebar state
     el.wikiSidebar.classList.remove('mobile-active');
@@ -2038,6 +2251,10 @@ function renderWiki(isSilentUpdate = false) {
 
     // 1. Contents Sidebar (Left)
     el.wikiSidebar.innerHTML = `
+        <div class="sidebar-mobile-header">
+            <span>${t.contents} &amp; ${t.appearance}</span>
+            <button type="button" class="sidebar-close-btn" onclick="toggleWikiSidebar()" aria-label="${currentState.lang === 'es' ? 'Cerrar' : 'Close'}">&times;</button>
+        </div>
         <div class="sidebar-section">
             <div class="sidebar-title">
                 <h3>${t.contents}</h3>
@@ -2109,8 +2326,8 @@ function renderWiki(isSilentUpdate = false) {
                 <span style="color: var(--text); font-weight: 600;">${isGame ? item.title : item.name}</span>
             </nav>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-                <div style="display: flex; gap: 0.75rem; align-items: center;">
+            <div class="wiki-action-bar">
+                <div class="wiki-action-group wiki-action-left">
                     <button class="back-btn" onclick="renderHome()" style="margin-bottom: 0;">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                         ${currentState.lang === 'es' ? 'Volver' : 'Back'}
@@ -2121,9 +2338,9 @@ function renderWiki(isSilentUpdate = false) {
                     </button>
                 </div>
                 
-                <div style="display: flex; gap: 0.5rem;">
+                <div class="wiki-action-group wiki-action-right">
                     ${isGame ? `
-                        <button class="favorite-btn ${isFavorite(item.id) ? 'active' : ''}" onclick="toggleFavorite('${item.id}')" title="${isFavorite(item.id) ? UI_TEXT[currentState.lang].removeFromFavorites : UI_TEXT[currentState.lang].addToFavorites}" style="position: static; margin: 0; width: 40px; height: 40px;">
+                        <button class="favorite-btn ${isFavorite(item.id) ? 'active' : ''}" onclick="toggleFavorite('${item.id}')" title="${isFavorite(item.id) ? UI_TEXT[currentState.lang].removeFromFavorites : UI_TEXT[currentState.lang].addToFavorites}" style="position: static; margin: 0; width: 40px; height: 40px; flex-shrink: 0;">
                             <svg viewBox="0 0 24 24" width="20" height="20" fill="${isFavorite(item.id) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
                                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
                             </svg>
@@ -2131,7 +2348,7 @@ function renderWiki(isSilentUpdate = false) {
                         <button class="favorite-btn completion-btn ${isFavorite(item.id, 'completed') ? 'active' : ''}" 
                                 onclick="toggleFavorite('${escapeJsArg(item.id)}', 'completed')" 
                                 title="${isFavorite(item.id, 'completed') ? UI_TEXT[currentState.lang].removeFromCompleted : UI_TEXT[currentState.lang].markAsCompleted}" 
-                                style="position: static; margin: 0; width: 40px; height: 40px;">
+                                style="position: static; margin: 0; width: 40px; height: 40px; flex-shrink: 0;">
                             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                                 <circle cx="12" cy="12" r="9"/>
                                 <path d="m9 12 2 2 4-4"/>
@@ -2143,14 +2360,14 @@ function renderWiki(isSilentUpdate = false) {
                             <option value="playing" ${getGamePlayStatus(item.id) === 'playing' ? 'selected' : ''}>${t.playing}</option>
                             <option value="completed" ${getGamePlayStatus(item.id) === 'completed' ? 'selected' : ''}>${t.completed}</option>
                         </select>
-                        <button class="btn-check-deals" onclick="openDealsModal('${escapeJsArg(item.id)}')" style="margin-top: 0; padding: 0.5rem 1rem; width: auto; font-size: 0.8rem;">
+                        <button class="btn-check-deals" onclick="openDealsModal('${escapeJsArg(item.id)}')" style="margin-top: 0; padding: 0.55rem 0.9rem; width: auto; font-size: 0.78rem;">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
                                 <line x1="7" y1="7" x2="7.01" y2="7"/>
                             </svg>
                             ${currentState.lang === 'es' ? 'Consultar Ofertas' : 'Check Deals'}
                         </button>
-                        <button class="share-btn" onclick="shareGame('${escapeJsArg(item.id)}', '${escapeJsArg(isGame ? item.title : item.name)}')" title="${currentState.lang === 'es' ? 'Compartir' : 'Share'}" style="margin: 0; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 50%; cursor: pointer; color: var(--text); transition: all 0.3s;">
+                        <button class="share-btn" onclick="shareGame('${escapeJsArg(item.id)}', '${escapeJsArg(isGame ? item.title : item.name)}')" title="${currentState.lang === 'es' ? 'Compartir' : 'Share'}" style="margin: 0; width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 50%; cursor: pointer; color: var(--text); transition: all 0.3s;">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8m-4-6l-4-4-4 4m4-4v13"/></svg>
                         </button>
                     ` : ''}
@@ -2809,6 +3026,9 @@ function setupWikiListeners() {
     allLinks.forEach(link => {
         link.addEventListener('click', (e) => {
             const id = link.getAttribute('href').substring(1);
+            if (link.closest('.wiki-sidebar') && el.wikiSidebar.classList.contains('mobile-active')) {
+                window.toggleWikiSidebar();
+            }
             if (id) {
                 scrollToSection(e, id);
             } else {
@@ -2839,20 +3059,14 @@ function setupWikiListeners() {
     const textRadios = document.querySelectorAll('input[name="text-size"]');
     textRadios.forEach(radio => {
         radio.addEventListener('change', (e) => {
-            const size = e.target.value;
-            currentState.textSize = size;
-            localStorage.setItem('gamewiki-text-size', size);
-            applyWikiAppearance();
+            setTextSize(e.target.value);
         });
     });
 
     const widthRadios = document.querySelectorAll('input[name="content-width"]');
     widthRadios.forEach(radio => {
         radio.addEventListener('change', (e) => {
-            const width = e.target.value;
-            currentState.contentWidth = width;
-            localStorage.setItem('gamewiki-content-width', width);
-            applyWikiAppearance();
+            setContentWidth(e.target.value);
         });
     });
 }
@@ -3343,6 +3557,7 @@ function renderWikiLoading() {
 
 window.toggleWikiSidebar = function () {
     const sidebar = el.wikiSidebar;
+    if (!sidebar) return;
     sidebar.classList.toggle('mobile-active');
 
     // Create overlay if it doesn't exist
@@ -3351,63 +3566,143 @@ window.toggleWikiSidebar = function () {
         overlay = document.createElement('div');
         overlay.id = 'sidebar-overlay';
         overlay.style.position = 'fixed';
-        overlay.style.top = '0';
-        overlay.style.left = '0';
-        overlay.style.width = '100%';
-        overlay.style.height = '100%';
-        overlay.style.background = 'rgba(0,0,0,0.4)'; // Less dark for better readability
-        overlay.style.zIndex = '900';
-        overlay.onclick = () => window.toggleWikiSidebar();
+        overlay.style.inset = '0';
+        overlay.style.background = 'rgba(0,0,0,0.45)';
+        overlay.style.backdropFilter = 'blur(2px)';
+        overlay.style.zIndex = '1150';
+        overlay.onclick = () => closeWikiSidebarIfOpen();
         document.body.appendChild(overlay);
     }
 
     if (sidebar.classList.contains('mobile-active')) {
         overlay.style.display = 'block';
         document.body.style.overflow = 'hidden';
-        // We must lift the main content container above the body overlay
-        el.appContent.style.position = 'relative';
-        el.appContent.style.zIndex = '1000';
     } else {
         overlay.style.display = 'none';
         document.body.style.overflow = '';
-        el.appContent.style.zIndex = '';
     }
 };
 
 // --- Event Listeners ---
 function setupEventListeners() {
     el.langToggle.onclick = () => {
-        // Capture current scroll before re-render
-        const currentScroll = window.scrollY;
-
-        currentState.lang = currentState.lang === 'es' ? 'en' : 'es';
-        localStorage.setItem('gamewiki-lang', currentState.lang);
-        updateUILabels();
-        if (typeof trackLangSwap === 'function') trackLangSwap();
-
-        if (currentState.view === 'home') {
-            currentState.homeScrollY = currentScroll;
-            renderHome(currentState.currentGenre, true);
-        } else if (currentState.view === 'favorites') {
-            renderFavorites(currentState.activeFavoritesCollection || 'favorites', true);
-            window.scrollTo(0, currentScroll);
-        } else if (currentState.view === 'profile') {
-            renderProfile(true);
-            window.scrollTo(0, currentScroll);
-        } else {
-            renderWiki(true);
-            window.scrollTo(0, currentScroll);
-        }
+        setLanguage(currentState.lang === 'es' ? 'en' : 'es');
     };
 
     el.themeToggle.onclick = () => {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        const newTheme = isDark ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', newTheme);
-        localStorage.setItem('gamewiki-theme', newTheme);
-        currentState.theme = newTheme;
-        updateThemeIcon();
+        setTheme(isDark ? 'light' : 'dark');
     };
+
+    // Desktop Settings Button
+    if (el.settingsBtn) {
+        el.settingsBtn.onclick = () => openSettingsModal();
+    }
+
+    // Header Install Button
+    if (el.installPwaBtn) {
+        el.installPwaBtn.onclick = () => triggerPwaInstall();
+    }
+
+    // Mobile Bottom Navigation Bar
+    if (el.mobileBottomNav) {
+        el.mobileBottomNav.querySelectorAll('.mobile-nav-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const action = btn.dataset.nav;
+                closeWikiSidebarIfOpen();
+                if (action === 'home') {
+                    filterByGenre(null);
+                } else if (action === 'favorites') {
+                    renderFavorites();
+                } else if (action === 'achievements') {
+                    if (el.achievementsModal) {
+                        renderAchievementsModal();
+                        el.achievementsModal.classList.remove('hidden');
+                        void el.achievementsModal.offsetWidth;
+                        el.achievementsModal.classList.add('visible');
+                    }
+                } else if (action === 'profile') {
+                    renderProfile();
+                } else if (action === 'settings') {
+                    openSettingsModal();
+                }
+            });
+        });
+    }
+
+    // Settings Modal Controls
+    if (el.settingsModal) {
+        el.settingsModal.querySelectorAll('[data-setting-theme]').forEach(btn => {
+            btn.onclick = () => setTheme(btn.dataset.settingTheme);
+        });
+        el.settingsModal.querySelectorAll('[data-setting-lang]').forEach(btn => {
+            btn.onclick = () => setLanguage(btn.dataset.settingLang);
+        });
+        el.settingsModal.querySelectorAll('[data-setting-text-size]').forEach(btn => {
+            btn.onclick = () => setTextSize(btn.dataset.settingTextSize);
+        });
+        el.settingsModal.querySelectorAll('[data-setting-width]').forEach(btn => {
+            btn.onclick = () => setContentWidth(btn.dataset.settingWidth);
+        });
+
+        const regionSelect = document.getElementById('settings-region-select');
+        if (regionSelect) {
+            regionSelect.onchange = async (e) => {
+                await changeDealsRegion(e.target.value);
+                showToast(
+                    currentState.lang === 'es'
+                        ? `Región actualizada: ${LATAM_REGIONS[e.target.value]?.label || e.target.value}`
+                        : `Region updated: ${LATAM_REGIONS[e.target.value]?.label || e.target.value}`,
+                    'success'
+                );
+            };
+        }
+
+        const settingsInstallBtn = document.getElementById('settings-install-btn');
+        if (settingsInstallBtn) {
+            settingsInstallBtn.onclick = () => triggerPwaInstall();
+        }
+
+        const exportBtn = document.getElementById('settings-export-btn');
+        if (exportBtn) exportBtn.onclick = () => exportFavorites();
+
+        const importBtn = document.getElementById('settings-import-btn');
+        if (importBtn) importBtn.onclick = () => importFavorites();
+
+        const clearHistoryBtn = document.getElementById('settings-clear-history-btn');
+        if (clearHistoryBtn) {
+            clearHistoryBtn.onclick = () => {
+                currentState.searchHistory = [];
+                localStorage.removeItem('gamewiki-search-history');
+                showToast(UI_TEXT[currentState.lang].historyCleared, 'info');
+            };
+        }
+
+        const clearCacheBtn = document.getElementById('settings-clear-cache-btn');
+        if (clearCacheBtn) {
+            clearCacheBtn.onclick = () => {
+                localStorage.removeItem('gamewiki-enriched');
+                localStorage.removeItem('gamewiki_rawg_cache');
+                localStorage.removeItem('gamewiki-fx-rates');
+                if (typeof clearRAWGCache === 'function') clearRAWGCache();
+                currentState.enrichedData = {};
+                showToast(UI_TEXT[currentState.lang].cacheCleared, 'success');
+            };
+        }
+    }
+
+    // PWA Install Banner buttons
+    const bannerInstallBtn = document.getElementById('pwa-banner-install-btn');
+    if (bannerInstallBtn) {
+        bannerInstallBtn.onclick = () => triggerPwaInstall();
+    }
+    const bannerDismissBtn = document.getElementById('pwa-banner-dismiss-btn');
+    if (bannerDismissBtn) {
+        bannerDismissBtn.onclick = () => {
+            localStorage.setItem('gamewiki-pwa-dismissed-at', String(Date.now()));
+            hideInstallBanner();
+        };
+    }
 
     el.homeLink.onclick = () => {
         filterByGenre(null);
@@ -3898,6 +4193,9 @@ function setupModalListeners() {
                         const container = document.getElementById('video-player-container');
                         if (container) container.innerHTML = '';
                     }
+                    if (modal.id === 'settings-modal') {
+                        restoreMobileNavForView();
+                    }
                 }, 300);
             };
         }
@@ -3910,6 +4208,9 @@ function setupModalListeners() {
                     if (modal.id === 'video-modal') {
                         const container = document.getElementById('video-player-container');
                         if (container) container.innerHTML = '';
+                    }
+                    if (modal.id === 'settings-modal') {
+                        restoreMobileNavForView();
                     }
                 }, 300);
             }
@@ -4104,6 +4405,7 @@ function init() {
     document.documentElement.setAttribute('data-theme', savedTheme);
     currentState.theme = savedTheme;
     updateThemeIcon();
+    updateThemeColorMeta(savedTheme);
 
     currentState.textSize = localStorage.getItem('gamewiki-text-size') || 'standard';
     currentState.contentWidth = localStorage.getItem('gamewiki-content-width') || 'standard';
@@ -4134,8 +4436,9 @@ function init() {
     // Setup Lightbox listeners
     setupLightbox();
 
-    // Parallax effect for Hero
+    // Parallax effect for Hero (desktop fine pointers only)
     document.addEventListener('mousemove', (e) => {
+        if (!window.matchMedia('(pointer: fine)').matches) return;
         if (currentState.view !== 'home' || !el.hero) return;
         const x = (window.innerWidth / 2 - e.pageX) / 40;
         const y = (window.innerHeight / 2 - e.pageY) / 40;
@@ -4148,6 +4451,8 @@ function init() {
     updateUILabels();
     setupEventListeners();
     setupModalListeners(); // Initialize modal handlers
+    initPwaInstall();
+    syncSettingsUI();
 
     // Load Discovery games from persistent cache (72h TTL) or API
     currentState.isFetching = true; // Block infinite scroll while initial fetch happens
@@ -4485,6 +4790,178 @@ function initPullToRefresh() {
             touchStart = 0;
         }
     });
+}
+
+// --- Unified Settings & PWA Installability ---
+let deferredInstallPrompt = null;
+
+function restoreMobileNavForView() {
+    if (currentState.view === 'home') updateMobileBottomNav('home');
+    else if (currentState.view === 'favorites') updateMobileBottomNav('favorites');
+    else if (currentState.view === 'profile') updateMobileBottomNav('profile');
+    else updateMobileBottomNav('');
+}
+
+function openSettingsModal() {
+    if (!el.settingsModal) return;
+    syncSettingsUI();
+    updateMobileBottomNav('settings');
+    el.settingsModal.classList.remove('hidden');
+    void el.settingsModal.offsetWidth;
+    el.settingsModal.classList.add('visible');
+}
+
+function closeSettingsModal() {
+    if (!el.settingsModal) return;
+    el.settingsModal.classList.remove('visible');
+    setTimeout(() => {
+        el.settingsModal.classList.add('hidden');
+        restoreMobileNavForView();
+    }, 300);
+}
+
+function syncSettingsUI() {
+    if (!el.settingsModal) return;
+    const activeTheme = document.documentElement.getAttribute('data-theme') || currentState.theme || 'dark';
+    el.settingsModal.querySelectorAll('[data-setting-theme]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.settingTheme === activeTheme);
+    });
+    el.settingsModal.querySelectorAll('[data-setting-lang]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.settingLang === currentState.lang);
+    });
+    el.settingsModal.querySelectorAll('[data-setting-text-size]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.settingTextSize === (currentState.textSize || 'standard'));
+    });
+    el.settingsModal.querySelectorAll('[data-setting-width]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.settingWidth === (currentState.contentWidth || 'standard'));
+    });
+
+    const regionSelect = document.getElementById('settings-region-select');
+    if (regionSelect && typeof LATAM_REGIONS !== 'undefined') {
+        if (regionSelect.options.length === 0) {
+            Object.values(LATAM_REGIONS).forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r.cc;
+                opt.textContent = r.label;
+                regionSelect.appendChild(opt);
+            });
+        }
+        regionSelect.value = getUserCountryCode();
+    }
+
+    updatePwaInstallUI();
+}
+
+function isStandaloneMode() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+}
+
+function isIosDevice() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+}
+
+function hideInstallBanner() {
+    if (el.pwaInstallBanner) {
+        el.pwaInstallBanner.classList.add('hidden');
+    }
+}
+
+function maybeShowInstallBanner() {
+    if (!el.pwaInstallBanner || isStandaloneMode()) return;
+    const dismissedAt = parseInt(localStorage.getItem('gamewiki-pwa-dismissed-at') || '0', 10);
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    if (dismissedAt && (Date.now() - dismissedAt) < sevenDaysMs) return;
+
+    if (deferredInstallPrompt || (isIosDevice() && window.innerWidth <= 768)) {
+        el.pwaInstallBanner.classList.remove('hidden');
+    }
+}
+
+function updatePwaInstallUI() {
+    const t = UI_TEXT[currentState.lang];
+    const standalone = isStandaloneMode();
+    const ios = isIosDevice();
+
+    if (el.installPwaBtn) {
+        const showHeaderBtn = !standalone && (!!deferredInstallPrompt || ios);
+        el.installPwaBtn.classList.toggle('hidden', !showHeaderBtn);
+    }
+
+    const statusEl = document.getElementById('settings-pwa-status');
+    const installBtn = document.getElementById('settings-install-btn');
+    const iosGuide = document.getElementById('ios-install-guide');
+
+    if (!statusEl || !installBtn || !iosGuide) return;
+
+    if (standalone) {
+        statusEl.textContent = t.appInstalled;
+        installBtn.classList.add('hidden');
+        iosGuide.classList.add('hidden');
+    } else if (deferredInstallPrompt) {
+        statusEl.textContent = t.pwaReadyDesc;
+        installBtn.textContent = t.installApp;
+        installBtn.disabled = false;
+        installBtn.classList.remove('hidden');
+        iosGuide.classList.add('hidden');
+    } else if (ios) {
+        statusEl.textContent = t.pwaIosDesc;
+        installBtn.classList.add('hidden');
+        iosGuide.classList.remove('hidden');
+    } else {
+        statusEl.textContent = t.pwaGenericDesc;
+        installBtn.textContent = t.installApp;
+        installBtn.disabled = true;
+        installBtn.classList.remove('hidden');
+        iosGuide.classList.add('hidden');
+    }
+}
+
+async function triggerPwaInstall() {
+    if (deferredInstallPrompt) {
+        try {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                hideInstallBanner();
+            }
+        } catch (err) {
+            console.warn('PWA install prompt error:', err);
+        } finally {
+            deferredInstallPrompt = null;
+            updatePwaInstallUI();
+        }
+    } else {
+        openSettingsModal();
+        const iosGuide = document.getElementById('ios-install-guide');
+        if (isIosDevice() && iosGuide && !isStandaloneMode()) {
+            setTimeout(() => iosGuide.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 150);
+        }
+    }
+}
+
+function initPwaInstall() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        updatePwaInstallUI();
+        maybeShowInstallBanner();
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        hideInstallBanner();
+        updatePwaInstallUI();
+        showToast(
+            currentState.lang === 'es' ? '¡GameWiki instalada correctamente!' : 'GameWiki installed successfully!',
+            'success'
+        );
+    });
+
+    updatePwaInstallUI();
+    if (isIosDevice() && !isStandaloneMode()) {
+        maybeShowInstallBanner();
+    }
 }
 
 init();

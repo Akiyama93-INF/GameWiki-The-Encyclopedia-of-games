@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>GameWiki - La Enciclopedia del Gaming</title>
     <meta name="description" content="GameWiki: enciclopedia interactiva de videojuegos en español e inglés con fichas técnicas, requisitos de PC, tráilers, logros, precios en Latinoamérica y tu colección personal.">
     <meta property="og:type" content="website">
@@ -15,17 +15,19 @@
     <meta name="twitter:description" content="Enciclopedia interactiva de videojuegos en español e inglés con fichas técnicas, logros, tráilers y ofertas.">
     <!-- PWA -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#3b82f6">
+    <meta name="theme-color" content="#030712" id="theme-color-meta">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="GameWiki">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="apple-touch-icon" href="public/logo.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="public/icons/apple-touch-icon-180.png">
     <link rel="icon" type="image/png" href="public/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Montserrat:wght@700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="src/styles.css?v=2.3">
+    <link rel="stylesheet" href="src/styles.css?v=2.5">
 </head>
 
 <body>
@@ -77,7 +79,15 @@
             </div>
 
             <div class="actions">
-                <button id="favorites-btn" class="favorites-header-btn" title="My Favorites">
+                <button id="install-pwa-btn" class="install-header-btn hidden" type="button" title="Instalar App">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span id="install-pwa-btn-text">Instalar</span>
+                </button>
+                <button id="favorites-btn" class="favorites-header-btn desktop-only-action" title="My Favorites">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                         <path
                             d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
@@ -91,10 +101,10 @@
                             fill="currentColor" />
                     </svg>
                 </button>
-                <button id="lang-toggle" class="lang-btn">
+                <button id="lang-toggle" class="lang-btn desktop-only-action">
                     <span id="lang-text">EN</span>
                 </button>
-                <button id="achievements-btn" class="kbd-btn" title="Achievements">
+                <button id="achievements-btn" class="kbd-btn desktop-only-action" title="Achievements">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
                         <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
@@ -104,7 +114,7 @@
                         <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
                     </svg>
                 </button>
-                <button id="profile-btn" class="profile-header-btn" title="My Profile">
+                <button id="profile-btn" class="profile-header-btn desktop-only-action" title="My Profile">
                     <div id="header-avatar" class="header-avatar">
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
                             stroke-width="2">
@@ -113,7 +123,13 @@
                         </svg>
                     </div>
                 </button>
-                <button id="kbd-shortcuts-btn" class="kbd-btn" title="Keyboard Shortcuts">
+                <button id="settings-btn" class="settings-header-btn desktop-only-action" type="button" title="Ajustes" aria-label="Ajustes">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                    </svg>
+                </button>
+                <button id="kbd-shortcuts-btn" class="kbd-btn desktop-only-action" title="Keyboard Shortcuts">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3" />
                     </svg>
@@ -177,6 +193,64 @@
             </div>
         </div>
     </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Navegación principal">
+        <button type="button" class="mobile-nav-item active" data-nav="home">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 10.5L12 3l9 7.5" />
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+            </svg>
+            <span class="mobile-nav-label" data-i18n="navHome">Inicio</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="favorites">
+            <span class="mobile-nav-icon-wrap">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+                <span id="mobile-favorites-count" class="mobile-nav-badge">0</span>
+            </span>
+            <span class="mobile-nav-label" data-i18n="navFavorites">Favoritos</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="achievements">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                <path d="M4 22h16" />
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                <path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+            </svg>
+            <span class="mobile-nav-label" data-i18n="navAchievements">Logros</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="profile">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span class="mobile-nav-label" data-i18n="navProfile">Perfil</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="settings">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span class="mobile-nav-label" data-i18n="navSettings">Ajustes</span>
+        </button>
+    </nav>
+
+    <!-- PWA Install Banner -->
+    <div id="pwa-install-banner" class="pwa-install-banner hidden" role="dialog" aria-live="polite">
+        <img src="public/icons/icon-192.png" alt="GameWiki" class="pwa-banner-icon">
+        <div class="pwa-banner-copy">
+            <strong id="pwa-banner-title">Instala GameWiki</strong>
+            <span id="pwa-banner-desc">Acceso rápido y modo app en tu teléfono</span>
+        </div>
+        <div class="pwa-banner-actions">
+            <button id="pwa-banner-install-btn" class="pwa-banner-install-btn" type="button">Instalar</button>
+            <button id="pwa-banner-dismiss-btn" class="pwa-banner-dismiss-btn" type="button" aria-label="Cerrar">&times;</button>
+        </div>
+    </div>
 
     <footer class="main-footer">
         <p>&copy; 2026 GameWiki. Hecho por Akiyama para fans.</p>
@@ -268,17 +342,104 @@
         </div>
     </div>
 
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+        <div class="modal-content settings-modal-content">
+            <button class="close-modal" type="button" aria-label="Cerrar">&times;</button>
+            <h2 id="settings-modal-title">Ajustes</h2>
+
+            <div class="settings-sections">
+                <!-- Appearance -->
+                <section class="settings-group" id="settings-sec-appearance">
+                    <h3 class="settings-group-title" id="settings-appearance-title">Apariencia</h3>
+
+                    <div class="settings-row">
+                        <span class="settings-label" id="settings-theme-label">Tema</span>
+                        <div class="segmented-control">
+                            <button type="button" class="seg-btn" data-setting-theme="light" id="settings-theme-light">Claro</button>
+                            <button type="button" class="seg-btn" data-setting-theme="dark" id="settings-theme-dark">Oscuro</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <span class="settings-label" id="settings-lang-label">Idioma</span>
+                        <div class="segmented-control">
+                            <button type="button" class="seg-btn" data-setting-lang="es">Español</button>
+                            <button type="button" class="seg-btn" data-setting-lang="en">English</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <span class="settings-label" id="settings-text-label">Texto</span>
+                        <div class="segmented-control">
+                            <button type="button" class="seg-btn" data-setting-text-size="small" id="settings-text-small">Pequeño</button>
+                            <button type="button" class="seg-btn" data-setting-text-size="standard" id="settings-text-standard">Estándar</button>
+                            <button type="button" class="seg-btn" data-setting-text-size="large" id="settings-text-large">Grande</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row settings-desktop-only">
+                        <span class="settings-label" id="settings-width-label">Ancho</span>
+                        <div class="segmented-control">
+                            <button type="button" class="seg-btn" data-setting-width="standard" id="settings-width-standard">Estándar</button>
+                            <button type="button" class="seg-btn" data-setting-width="wide" id="settings-width-wide">Ancho Completo</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Region & Currency -->
+                <section class="settings-group" id="settings-sec-region">
+                    <h3 class="settings-group-title" id="settings-region-title">Región y Moneda</h3>
+                    <select id="settings-region-select" class="settings-select" aria-label="Región y Moneda"></select>
+                </section>
+
+                <!-- PWA Install -->
+                <section class="settings-group" id="settings-sec-pwa">
+                    <h3 class="settings-group-title" id="settings-pwa-title">Aplicación móvil (PWA)</h3>
+                    <div class="settings-pwa-card">
+                        <div class="settings-pwa-info">
+                            <img src="public/icons/icon-192.png" alt="GameWiki" class="settings-pwa-icon">
+                            <div>
+                                <strong>GameWiki</strong>
+                                <p id="settings-pwa-status">Instálala en tu teléfono para acceso rápido y pantalla completa.</p>
+                            </div>
+                        </div>
+                        <button type="button" id="settings-install-btn" class="btn-primary settings-install-btn">Instalar App</button>
+                        <div id="ios-install-guide" class="ios-install-guide hidden">
+                            <ol>
+                                <li id="ios-step-1">Toca el botón <strong>Compartir</strong> en la barra de Safari.</li>
+                                <li id="ios-step-2">Selecciona <strong>Añadir a pantalla de inicio</strong>.</li>
+                                <li id="ios-step-3">Pulsa <strong>Añadir</strong> en la esquina superior derecha.</li>
+                            </ol>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Data & Backup -->
+                <section class="settings-group" id="settings-sec-data">
+                    <h3 class="settings-group-title" id="settings-data-title">Datos y Respaldo</h3>
+                    <div class="settings-action-grid">
+                        <button type="button" class="settings-action-btn" id="settings-export-btn">Exportar Favoritos</button>
+                        <button type="button" class="settings-action-btn" id="settings-import-btn">Importar Favoritos</button>
+                        <button type="button" class="settings-action-btn" id="settings-clear-history-btn">Limpiar Historial</button>
+                        <button type="button" class="settings-action-btn danger" id="settings-clear-cache-btn">Limpiar Caché</button>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
     <!-- Lightbox for Image Gallery -->
     <div id="lightbox" class="lightbox">
         <button class="lightbox-close">&times;</button>
         <img class="lightbox-img" src="" alt="Full size screenshot">
     </div>
 
-    <script src="src/data.js?v=2.3"></script>
-    <script src="src/rawg-api.js?v=2.3"></script>
-    <script src="src/search-functions.js?v=2.3"></script>
-    <script src="src/achievements.js?v=2.3"></script>
-    <script src="src/main.js?v=2.3"></script>
+    <script src="src/data.js?v=2.5"></script>
+    <script src="src/rawg-api.js?v=2.5"></script>
+    <script src="src/search-functions.js?v=2.5"></script>
+    <script src="src/achievements.js?v=2.5"></script>
+    <script src="src/main.js?v=2.5"></script>
 </body>
 
 </html>
