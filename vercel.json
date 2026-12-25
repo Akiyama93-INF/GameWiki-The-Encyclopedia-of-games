@@ -1,4 +1,6 @@
 {
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/rawg(.*)", "destination": "/api/rawg.js$1" },
     { "source": "/api/steam(.*)", "destination": "/api/steam.js$1" }

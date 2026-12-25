@@ -21,20 +21,20 @@
     <meta name="apple-mobile-web-app-title" content="GameWiki">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" sizes="180x180" href="public/icons/apple-touch-icon-180.png">
-    <link rel="icon" type="image/png" href="public/logo.png">
+    <link rel="icon" type="image/png" href="public/icons/icon-192.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Montserrat:wght@700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="src/styles.css?v=2.8">
+    <link rel="stylesheet" href="src/styles.css">
 </head>
 
 <body>
     <header class="main-header">
         <div class="header-container">
             <div class="logo-container" id="home-link">
-                <img src="public/logo.png" alt="GameWiki Logo" class="nav-logo-icon">
+                <img src="public/icons/icon-192.png" alt="GameWiki Logo" class="nav-logo-icon" width="32" height="32" decoding="async">
                 <span class="logo-text">GAME<span style="color: var(--primary);">WIKI</span></span>
             </div>
 
@@ -149,18 +149,81 @@
         </div>
         <!-- Home Presentation Section -->
         <section id="hero" class="hero-section">
-            <div class="hero-content">
-                <h1 id="hero-title">Bienvenidos a GameWiki</h1>
-                <p id="hero-subtitle">La enciclopedia definitiva con más de 100 títulos legendarios analizados en
-                    detalle.</p>
-                <div class="hero-stats">
-                    <div class="stat-item">
-                        <span class="stat-value">500K+</span>
-                        <span class="stat-label" id="stat-games">Juegos</span>
+            <div class="hero-inner">
+                <div class="hero-copy">
+                    <div class="hero-badge">
+                        <span class="hero-badge-dot" aria-hidden="true"></span>
+                        <span id="hero-badge-text">Enciclopedia Interactiva · Catálogo en vivo</span>
                     </div>
-                    <div class="stat-item">
-                        <span class="stat-value">Bilingual</span>
-                        <span class="stat-label" id="stat-lang">ES / EN</span>
+                    <h1 id="hero-title">Explora la historia del <span class="hero-title-accent">gaming</span></h1>
+                    <p id="hero-subtitle">Descubre más de 500,000 videojuegos con fichas estilo wiki, requisitos de PC, comparativa de precios en tu moneda y tu propio diario gamer.</p>
+
+                    <div class="hero-actions">
+                        <button type="button" id="hero-cta-explore" class="hero-btn hero-btn-primary">
+                            <span id="hero-cta-explore-text">Explorar catálogo</span>
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                <path d="M12 5v14M5 12l7 7 7-7" />
+                            </svg>
+                        </button>
+                        <button type="button" id="hero-cta-random" class="hero-btn hero-btn-secondary">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <polyline points="16 3 21 3 21 8" />
+                                <line x1="4" y1="20" x2="21" y2="3" />
+                                <polyline points="21 16 21 21 16 21" />
+                                <line x1="15" y1="15" x2="21" y2="21" />
+                                <line x1="4" y1="4" x2="9" y2="9" />
+                            </svg>
+                            <span id="hero-cta-random-text">Juego al azar</span>
+                        </button>
+                        <button type="button" id="hero-cta-search" class="hero-btn hero-btn-ghost">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                            <span id="hero-cta-search-text">Buscar</span>
+                            <kbd>/</kbd>
+                        </button>
+                    </div>
+
+                    <div class="hero-quick-genres">
+                        <span class="hero-quick-label" id="hero-quick-label">Accesos rápidos:</span>
+                        <button type="button" class="hero-quick-chip" data-hero-genre="RPG">RPG</button>
+                        <button type="button" class="hero-quick-chip" data-hero-genre="Action">Action</button>
+                        <button type="button" class="hero-quick-chip" data-hero-genre="Adventure">Adventure</button>
+                        <button type="button" class="hero-quick-chip" data-hero-genre="Indie">Indie</button>
+                        <button type="button" class="hero-quick-chip" data-hero-genre="Shooter">Shooter</button>
+                    </div>
+
+                    <div class="hero-metrics">
+                        <div class="hero-metric">
+                            <span class="hero-metric-value">500K+</span>
+                            <span class="hero-metric-label" id="stat-games">Juegos indexados</span>
+                        </div>
+                        <div class="hero-metric">
+                            <span class="hero-metric-value" id="hero-metric-specs-val">PC &amp; Consolas</span>
+                            <span class="hero-metric-label" id="hero-metric-specs-label">Fichas y requisitos</span>
+                        </div>
+                        <div class="hero-metric">
+                            <span class="hero-metric-value" id="hero-metric-deals-val">LatAm</span>
+                            <span class="hero-metric-label" id="hero-metric-deals-label">Ofertas locales</span>
+                        </div>
+                        <div class="hero-metric">
+                            <span class="hero-metric-value">ES / EN</span>
+                            <span class="hero-metric-label" id="stat-lang">Bilingüe</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hero-showcase" aria-label="Destacados del catálogo">
+                    <div class="hero-showcase-header">
+                        <span id="hero-showcase-label">Imprescindibles del catálogo</span>
+                        <span class="hero-showcase-source">RAWG · Wiki · Steam</span>
+                    </div>
+                    <div id="hero-showcase-cards" class="hero-showcase-grid"></div>
+                    <div class="hero-pillars">
+                        <span class="hero-pillar" id="hero-pillar-1">Fichas Wiki</span>
+                        <span class="hero-pillar" id="hero-pillar-2">Requisitos PC</span>
+                        <span class="hero-pillar" id="hero-pillar-3">Diario y Logros</span>
                     </div>
                 </div>
             </div>
@@ -435,11 +498,11 @@
         <img class="lightbox-img" src="" alt="Full size screenshot">
     </div>
 
-    <script src="src/data.js?v=2.8"></script>
-    <script src="src/rawg-api.js?v=2.8"></script>
-    <script src="src/search-functions.js?v=2.8"></script>
-    <script src="src/achievements.js?v=2.8"></script>
-    <script src="src/main.js?v=2.8"></script>
+    <script src="src/data.js" defer></script>
+    <script src="src/rawg-api.js" defer></script>
+    <script src="src/search-functions.js" defer></script>
+    <script src="src/achievements.js" defer></script>
+    <script src="src/main.js" defer></script>
 </body>
 
 </html>

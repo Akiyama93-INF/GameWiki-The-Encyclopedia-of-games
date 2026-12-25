@@ -120,9 +120,25 @@ function escapeJsArg(str) {
 
 const UI_TEXT = {
     es: {
-        heroTitle: "Explora la Historia del Gaming",
-        heroSubtitle: "Bienvenido a GameWiki, tu enciclopedia digital interactiva. Descubre miles de videojuegos con fichas técnicas, requisitos de PC, reseñas personales y comparativa de ofertas en tu moneda.",
-        statGames: "Juegos en Catálogo",
+        heroBadge: "Enciclopedia Interactiva · Catálogo en vivo",
+        heroTitlePrefix: "Explora la historia del",
+        heroTitleAccent: "gaming",
+        heroSubtitle: "Descubre más de 500,000 videojuegos con fichas estilo wiki, requisitos de PC, comparativa de precios en tu moneda y tu propio diario gamer.",
+        heroCtaExplore: "Explorar catálogo",
+        heroCtaRandom: "Juego al azar",
+        heroCtaSearch: "Buscar",
+        heroQuickLabel: "Accesos rápidos:",
+        statGames: "Juegos indexados",
+        heroMetricSpecsVal: "PC & Consolas",
+        heroMetricSpecsLabel: "Fichas y requisitos",
+        heroMetricDealsVal: "LatAm",
+        heroMetricDealsLabel: "Ofertas locales",
+        statLang: "Bilingüe",
+        heroShowcaseLabel: "Imprescindibles del catálogo",
+        heroShowcaseOpen: "Ver ficha →",
+        heroPillar1: "Fichas Wiki",
+        heroPillar2: "Requisitos PC",
+        heroPillar3: "Diario y Logros",
         searchPlaceholder: "Busca un juego o empresa...",
         home: "Inicio",
         developer: "Desarrollador",
@@ -218,9 +234,25 @@ const UI_TEXT = {
         installBannerDesc: "Acceso rápido y modo app en tu teléfono"
     },
     en: {
-        heroTitle: "Explore Gaming History",
-        heroSubtitle: "Welcome to GameWiki, your interactive digital encyclopedia. Discover thousands of video games with technical sheets, PC specs, personal reviews, and local deal comparisons.",
-        statGames: "Games in Catalog",
+        heroBadge: "Interactive Encyclopedia · Live catalog",
+        heroTitlePrefix: "Explore the history of",
+        heroTitleAccent: "gaming",
+        heroSubtitle: "Discover over 500,000 video games with wiki-style entries, PC system requirements, local price comparisons, and your personal gaming journal.",
+        heroCtaExplore: "Browse catalog",
+        heroCtaRandom: "Random game",
+        heroCtaSearch: "Search",
+        heroQuickLabel: "Quick access:",
+        statGames: "Indexed games",
+        heroMetricSpecsVal: "PC & Consoles",
+        heroMetricSpecsLabel: "Specs & sheets",
+        heroMetricDealsVal: "LatAm",
+        heroMetricDealsLabel: "Local deals",
+        statLang: "Bilingual",
+        heroShowcaseLabel: "Essential picks",
+        heroShowcaseOpen: "Open entry →",
+        heroPillar1: "Wiki Entries",
+        heroPillar2: "PC Specs",
+        heroPillar3: "Journal & Trophies",
         searchPlaceholder: "Search for a game or company...",
         home: "Home",
         developer: "Developer",
@@ -888,9 +920,35 @@ function showToast(message, type = 'info', subtitle = '') {
 
 function updateUILabels() {
     const t = UI_TEXT[currentState.lang];
-    el.heroTitle.innerText = t.heroTitle;
-    el.heroSubtitle.innerText = t.heroSubtitle;
-    el.statGames.innerText = t.statGames;
+    const setElText = (id, text) => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = text;
+    };
+    const setElHtml = (id, html) => {
+        const node = document.getElementById(id);
+        if (node) node.innerHTML = html;
+    };
+
+    if (el.heroTitle) {
+        el.heroTitle.innerHTML = `${escapeHtml(t.heroTitlePrefix)} <span class="hero-title-accent">${escapeHtml(t.heroTitleAccent)}</span>`;
+    }
+    if (el.heroSubtitle) el.heroSubtitle.innerText = t.heroSubtitle;
+    if (el.statGames) el.statGames.innerText = t.statGames;
+    setElText('hero-badge-text', t.heroBadge);
+    setElText('hero-cta-explore-text', t.heroCtaExplore);
+    setElText('hero-cta-random-text', t.heroCtaRandom);
+    setElText('hero-cta-search-text', t.heroCtaSearch);
+    setElText('hero-quick-label', t.heroQuickLabel);
+    setElText('hero-metric-specs-val', t.heroMetricSpecsVal);
+    setElText('hero-metric-specs-label', t.heroMetricSpecsLabel);
+    setElText('hero-metric-deals-val', t.heroMetricDealsVal);
+    setElText('hero-metric-deals-label', t.heroMetricDealsLabel);
+    setElText('stat-lang', t.statLang);
+    setElText('hero-showcase-label', t.heroShowcaseLabel);
+    setElText('hero-pillar-1', t.heroPillar1);
+    setElText('hero-pillar-2', t.heroPillar2);
+    setElText('hero-pillar-3', t.heroPillar3);
+
     el.search.placeholder = t.searchPlaceholder;
     el.langText.innerText = currentState.lang === 'es' ? 'EN' : 'ES'; // Muestra a qué cambiará
 
@@ -944,15 +1002,6 @@ function updateUILabels() {
         if (t[key]) node.textContent = t[key];
     });
 
-    const setElText = (id, text) => {
-        const node = document.getElementById(id);
-        if (node) node.textContent = text;
-    };
-    const setElHtml = (id, html) => {
-        const node = document.getElementById(id);
-        if (node) node.innerHTML = html;
-    };
-
     setElText('settings-modal-title', t.settings);
     setElText('settings-appearance-title', t.appearance);
     setElText('settings-theme-label', t.theme);
@@ -981,6 +1030,7 @@ function updateUILabels() {
     setElText('pwa-banner-install-btn', t.installAppShort);
 
     updatePwaInstallUI();
+    if (currentState.view === 'home') renderHeroShowcase();
 }
 
 const GAME_QUOTES = [
@@ -1162,6 +1212,111 @@ function resolveCatalogCardGame(rawgGame) {
     return transformRAWGToGame(rawgGame);
 }
 
+const HERO_CURATED_IDS = [
+    'elden-ring',
+    'the-witcher-3',
+    'red-dead-redemption-2',
+    'hollow-knight',
+    'god-of-war',
+    'cyberpunk-2077',
+    'portal',
+    'bioshock'
+];
+
+function getDailySpotlightGame() {
+    const mainstreamPool = currentState.discoveryGames.filter(g =>
+        typeof isMainstreamCatalogGame === 'function' ? isMainstreamCatalogGame(g) : true
+    );
+    const candidatePool = mainstreamPool.length > 0
+        ? mainstreamPool.slice(0, 20).map(resolveCatalogCardGame).filter(Boolean)
+        : GAMES_DATA;
+    return candidatePool[getDailySeedIndex(candidatePool.length)] || null;
+}
+
+function getHeroShowcaseGames(excludeId) {
+    const picks = [];
+    const seen = new Set();
+    if (excludeId) seen.add(excludeId);
+
+    // 1. Curated iconic games (instant zero-latency first paint)
+    for (const id of HERO_CURATED_IDS) {
+        if (picks.length >= 3) break;
+        if (seen.has(id)) continue;
+        const localGame = GAMES_DATA.find(g => g.id === id);
+        if (!localGame) continue;
+        const apiMatch = currentState.discoveryGames.find(rg =>
+            String(rg.name || '').toLowerCase() === localGame.title.toLowerCase()
+        );
+        picks.push(apiMatch ? resolveCatalogCardGame(apiMatch) : localGame);
+        seen.add(id);
+    }
+
+    // 2. Fallback to any remaining mainstream API or curated games if fewer than 3
+    if (picks.length < 3) {
+        const fallbackPool = currentState.discoveryGames.filter(g =>
+            g.background_image && (typeof isMainstreamCatalogGame === 'function' ? isMainstreamCatalogGame(g) : true)
+        ).map(resolveCatalogCardGame);
+        for (const g of [...fallbackPool, ...GAMES_DATA]) {
+            if (picks.length >= 3) break;
+            if (!g || seen.has(g.id)) continue;
+            picks.push(g);
+            seen.add(g.id);
+        }
+    }
+
+    return picks.slice(0, 3);
+}
+
+function renderHeroShowcase() {
+    const container = document.getElementById('hero-showcase-cards');
+    if (!container) return;
+
+    const dailyGame = getDailySpotlightGame();
+    const picks = getHeroShowcaseGames(dailyGame?.id);
+    if (!picks.length) return;
+
+    const t = UI_TEXT[currentState.lang];
+    container.innerHTML = picks.map((game, index) => {
+        const isMain = index === 0;
+        const year = game.releaseDate && game.releaseDate !== 'N/A'
+            ? String(game.releaseDate).split('-')[0]
+            : '';
+        const primaryGenre = game.genre ? game.genre.split(',')[0].trim() : '';
+        const score = game.rawg?.metacritic
+            ? `MC ${game.rawg.metacritic}`
+            : (game.rawg?.rating ? `★ ${Number(game.rawg.rating).toFixed(1)}` : (year || 'Wiki'));
+        const metaParts = [year, primaryGenre].filter(Boolean).join(' · ');
+        const imgAttrs = isMain
+            ? 'fetchpriority="high" decoding="async"'
+            : 'loading="lazy" decoding="async"';
+
+        return `
+            <button type="button"
+                class="hero-feature-card ${isMain ? 'hero-feature-main' : 'hero-feature-mini'}"
+                onclick="navigateToWiki('${escapeJsArg(game.id)}')"
+                aria-label="${escapeHtml(game.title)}">
+                <img src="${getGameImage(game)}" alt="${escapeHtml(game.title)}" ${imgAttrs}>
+                <span class="hero-feature-badge">${escapeHtml(score)}</span>
+                <div class="hero-feature-overlay">
+                    <span class="hero-feature-title">${escapeHtml(game.title)}</span>
+                    <div class="hero-feature-meta">
+                        <span>${escapeHtml(metaParts)}</span>
+                        ${isMain ? `<span class="hero-feature-cta">${escapeHtml(t.heroShowcaseOpen)}</span>` : ''}
+                    </div>
+                </div>
+            </button>
+        `;
+    }).join('');
+}
+
+function scrollToCatalogSection() {
+    const target = document.getElementById('genre-filter');
+    if (!target) return;
+    const headerOffset = 84;
+    const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerOffset);
+    window.scrollTo({ top, behavior: 'smooth' });
+}
+
 function renderDailySpotlight(activeGenre) {
     const container = el.dailySpotlight;
     if (!container) return;
@@ -1172,14 +1327,7 @@ function renderDailySpotlight(activeGenre) {
     }
 
     const isEs = currentState.lang === 'es';
-    const mainstreamPool = currentState.discoveryGames.filter(g =>
-        typeof isMainstreamCatalogGame === 'function' ? isMainstreamCatalogGame(g) : true
-    );
-    const candidatePool = mainstreamPool.length > 0
-        ? mainstreamPool.slice(0, 20).map(resolveCatalogCardGame).filter(Boolean)
-        : GAMES_DATA;
-
-    const dailyGame = candidatePool[getDailySeedIndex(candidatePool.length)];
+    const dailyGame = getDailySpotlightGame();
     const dailyQuote = GAME_QUOTES[getDailySeedIndex(GAME_QUOTES.length)];
 
     if (!dailyGame) {
@@ -1272,23 +1420,26 @@ function renderHome(filterGenre = undefined, isFromPopState = false, isSilentUpd
         el.loadMoreTrigger.style.display = canLoadMore ? 'flex' : 'none';
     }
 
-    // Animation (opacity only, cleared after transition so fixed descendants are never trapped)
-    el.appContent.style.transform = '';
-    el.appContent.style.opacity = '0';
-    void el.appContent.offsetWidth;
-    el.appContent.style.transition = 'opacity 0.3s ease';
-    el.appContent.style.opacity = '1';
-    setTimeout(() => {
-        if (el.appContent) {
-            el.appContent.style.opacity = '';
-            el.appContent.style.transition = '';
-        }
-    }, 350);
+    // Animation (only on real view transitions, skip on silent API refresh to prevent flash)
+    if (!isSilentUpdate) {
+        el.appContent.style.transform = '';
+        el.appContent.style.opacity = '0';
+        void el.appContent.offsetWidth;
+        el.appContent.style.transition = 'opacity 0.3s ease';
+        el.appContent.style.opacity = '1';
+        setTimeout(() => {
+            if (el.appContent) {
+                el.appContent.style.opacity = '';
+                el.appContent.style.transition = '';
+            }
+        }, 350);
+    }
 
     document.title = activeGenre ? `Juegos de ${activeGenre} - GameWiki` : 'GameWiki - Tu Enciclopedia de Videojuegos';
     if (!isFromPopState && !activeGenre && !isSilentUpdate) window.scrollTo(0, 0);
 
-    // 1. Daily Spotlight (Game of the Day + Quote of the Day)
+    // 1. Hero Showcase & Daily Spotlight (Game of the Day + Quote of the Day)
+    renderHeroShowcase();
     renderDailySpotlight(activeGenre);
 
     // 2. Render Genre Filter Bar (Collapsible)
@@ -4033,6 +4184,37 @@ function setupEventListeners() {
         }
     });
 
+    // Hero interactive CTAs & quick genre chips
+    const heroExploreBtn = document.getElementById('hero-cta-explore');
+    if (heroExploreBtn) {
+        heroExploreBtn.addEventListener('click', scrollToCatalogSection);
+    }
+
+    const heroRandomBtn = document.getElementById('hero-cta-random');
+    if (heroRandomBtn) {
+        heroRandomBtn.addEventListener('click', () => {
+            if (typeof window.openRandomGame === 'function') window.openRandomGame();
+        });
+    }
+
+    const heroSearchBtn = document.getElementById('hero-cta-search');
+    if (heroSearchBtn && el.search) {
+        heroSearchBtn.addEventListener('click', () => {
+            if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: 'smooth' });
+            el.search.focus();
+            el.search.dispatchEvent(new Event('focus'));
+        });
+    }
+
+    document.querySelectorAll('[data-hero-genre]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const genre = btn.getAttribute('data-hero-genre');
+            if (!genre) return;
+            window.filterByGenre(genre);
+            scrollToCatalogSection();
+        });
+    });
+
     // Back to Top floating button
     const backToTopBtn = document.getElementById('back-to-top-btn');
     if (backToTopBtn) {
@@ -4788,18 +4970,6 @@ function init() {
     // Setup Lightbox listeners
     setupLightbox();
 
-    // Parallax effect for Hero (desktop fine pointers only)
-    document.addEventListener('mousemove', (e) => {
-        if (!window.matchMedia('(pointer: fine)').matches) return;
-        if (currentState.view !== 'home' || !el.hero) return;
-        const x = (window.innerWidth / 2 - e.pageX) / 40;
-        const y = (window.innerHeight / 2 - e.pageY) / 40;
-        const heroContent = document.querySelector('.hero-content');
-        if (heroContent) {
-            heroContent.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-        }
-    });
-
     updateUILabels();
     setupEventListeners();
     setupModalListeners(); // Initialize modal handlers
@@ -4816,7 +4986,7 @@ function init() {
     }).finally(() => {
         currentState.isFetching = false;
         currentState.initialDiscoverDone = true;
-        if (currentState.view === 'home') renderHome(currentState.currentGenre, true);
+        if (currentState.view === 'home') renderHome(currentState.currentGenre, true, true);
     });
 
     // Check URL params for deep linking
